@@ -37,7 +37,9 @@ band had only copied from stage 2 before the run stopped; its history stays in g
 | 2 | `5b4a14d` | 3 h 00 min | stage 1: 8/8, stage 2: 12/12 | 1 (auditor: import accepted crafted documents) | 4/4 |
 | 3 | not reached | - | - | - | - |
 
-One human message (the dispatch, `dispatch/dispatch-1.md`). Stage 3 opened with the stage 2 FINAL; four
+One human message in the room (the dispatch, `dispatch/dispatch-1.md`). Outside the room, the operator
+restarted three seats on the paid provider after the free tier stopped them; no message, hint or approval
+was added (`FACTORY.md` section 6). Stage 3 opened with the stage 2 FINAL; four
 minutes later the paid model account ran out of balance and the run stopped, so this repository
 holds `stage-1/` and `stage-2/` only. Model spend: about 1.16 USD on the DeepSeek API plus the
 OpenCode Zen free tier. Measurements, the operator's infrastructure actions during the run and

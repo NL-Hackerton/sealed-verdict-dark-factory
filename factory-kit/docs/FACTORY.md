@@ -155,8 +155,8 @@ the source tree never changes a run in progress.
 | Item | Measured |
 |---|---|
 | Dispatch | 2026-12-20 16:32:52 UTC, one message to `@lead` with all four stages |
-| Stage 1 accepted | lead FINAL at 18:41:00 UTC (2 h 08 min), sha `7a1c759`; verifier sealed suite 64/64 effective, shipped checks 8/8 isolated, 4/4 planted faults caught; auditor probes 117/117 |
-| Stage 2 accepted | lead FINAL at 19:32:38 UTC (2 h 59 min 46 s), sha `5b4a14d`; sealed suite 88/88, shipped checks 8/8 and 12/12 isolated, 4/4 planted faults caught, 11 crafted import mutants rejected; auditor feature probes 298/298 |
+| Stage 1 accepted | lead FINAL at 18:41:00 UTC (2 h 08 min), sha `7a1c759`; verifier sealed suite 64/64 effective (after withdrawing five faulty sealed checks in the open and replacing them, `verification/stage-1/added.json`), shipped checks 8/8 isolated, 4/4 planted faults caught; auditor probes 117/117 |
+| Stage 2 accepted | lead FINAL at 19:32:38 UTC (2 h 59 min 46 s), sha `5b4a14d`; sealed suite 88/88 (after withdrawing and replacing six faulty sealed checks, `verification/stage-2/added.json`), shipped checks 8/8 and 12/12 isolated, 4/4 planted faults caught, 11 crafted import mutants rejected; auditor feature probes 298/298 |
 | Bad work caught | stage 1: auditor BLOCK on `a8f7352` (an oversized `limit` and an unbounded day value crashed requests with 500); stage 2: auditor BLOCK on `26b64d2` (import accepted crafted documents whose recomputed checksum hid violated invariants). Each fixed by the builder and re-judged before acceptance |
 | Objective | verifier's fresh seeds, mean loss: stage 1 1,119,369 vs 1,617,125 for the starting policy; stage 2 1,187,372 vs 1,566,670 |
 | Stage 3 | opened with the stage 2 FINAL; the run stopped at 19:36 UTC when the DeepSeek API returned `402 Insufficient Balance` to every paid seat. `stage-3/` was a copy of the accepted stage 2 with no stage-3 work and is not part of this submission |
@@ -183,6 +183,8 @@ added after a run showed why it was needed.
 | iso-1..3 | isolation probe, four seats | auto-permission classifier unavailable on API keys; OpenCode ACP handshake timed out with a custom launcher | `bypassPermissions` behind the guard hook; `--spawn-arg acp`, explicit working directory; fresh seat memory per run |
 | toy-r1 | prior-edition practice track, 4 stages, one dispatch | all 4 stages accepted unattended in 1 h 33 min (35, 20, 19, 19 min); organizer harness in isolated mode: every folder claims its stage at 100 %; auditor BLOCKed a candidate whose image missed a module, the builder fixed it, both judges passed the fix; commit shares 27/27/24/22 %; one human message; Claude seats about 7.4 USD at list prices, open-weight seats free | `heavy` time limit after a check ran a server in the foreground; full-handle mentions after short mentions were dropped; prompt messages and short turns after a 33-minute judging turn |
 | dossier-r2 | prior-edition real task, stage 1 (40 requirements) | accepted after 1 h 58 min; verifier sealed 131 checks, passed the organizer's shipped stage-1 checks 122/122 in isolated mode, caught 4 planted faults, withdrew one wrong check after the seal and replaced it; auditor probes 42/42; Claude seats about 10.9 USD | fast dry-runs and a 30-minute seal target after the verifier spent 100 minutes debugging its suite against a hand-made fake; small visible builder steps; run-configuration validation, hub-enforced acceptance and builder blindness after a code review |
+| Exposure, attempt 1 (12-15) | this task, all stages, one dispatch | the lead's first turn failed 41 s after the dispatch on a dropped provider connection, the runtime did not retry and no other seat woke; nothing was typed into the room | a new room and hub for the next attempt |
+| Exposure, attempt 2 (12-15) | this task, all stages, one dispatch | stage 1 accepted after 33 min (one verifier BLOCK); in stage 2 the verifier and auditor hit the OpenCode Zen free-tier limit and the run made no further progress | seats moved to a paid provider |
 | Exposure, Claude seats (12-15) | this task, all stages, one dispatch | stage 1 accepted after one BLOCK round; stopped in stage 2 when the Anthropic account ran out of credit | runs no longer depend on one provider account: providers are entries in `setup/seats.json` |
 | Exposure, DeepSeek seats (12-20) | this task, all stages | stage 1 judged PASS twice, then stalled: an auditor on a free model addressed its PASS to the builder only, and the lead waited for a message that never came | the lead counts a committed verdict file on the hub as the verdict and polls the hub instead of ending its turn; PASS, BLOCK and CANDIDATE mention both lead and builder; no replies to messages that ask nothing |
 
@@ -199,5 +201,12 @@ added after a run showed why it was needed.
   keeps the factory from stopping all at once.
 - Band CLI 0.5 cannot change a seat's runtime transport; that step of a swap is done in
   Band Desktop's agent settings.
+- In the submitted run the lead sent the second part of each builder handoff only after the
+  builder acknowledged the first, and both times the second part arrived after the builder's
+  first candidate; the builder had read the complete requirement file from its allowed path
+  meanwhile. A handoff split into parts should be sent without waiting for each ACK.
+- The operator's seat restarts in section 6 are outside the room but are human actions in
+  the run; the rules make the dispatch the only human input, so they are reported here and
+  in the presentation rather than left to the room log.
 - The guard plugin targets the OpenCode 1.x plugin API; `make-seat.sh` refuses other major
   versions rather than run a judging seat without its guard.
