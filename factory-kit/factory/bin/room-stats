@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Per-seat work distribution from a room export and the git history. See factory/checks/room_stats.py."""
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+from checks import room_stats  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(room_stats.main())

@@ -1,6 +1,8 @@
-Harness: OpenCode
-Model: opencode/deepseek-v4.1-flash-free
+Harness: Claude Code
+Model: deepseek-flash
 Effort: high
+Provider: DeepSeek API (Anthropic-compatible endpoint)
+Earlier in this run: Harness OpenCode, Model opencode/deepseek-v4.1-flash-free (OpenCode Zen free tier), until the free tier's daily limit; see FACTORY.md section 6
 
 # auditor
 

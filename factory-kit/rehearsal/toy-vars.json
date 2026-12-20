@@ -1,0 +1,7 @@
+{
+  "TASK_TITLE": "Shared counter service (practice track, four stages)",
+  "STAGE_LIST": "1. /Users/Shared/dark-factory/kits/sf-buildathon-2026/challenges/toy/spec/stage-1.md -> stage-1/\n2. /Users/Shared/dark-factory/kits/sf-buildathon-2026/challenges/toy/spec/stage-2.md -> stage-2/\n3. /Users/Shared/dark-factory/kits/sf-buildathon-2026/challenges/toy/spec/stage-3.md -> stage-3/\n4. /Users/Shared/dark-factory/kits/sf-buildathon-2026/challenges/toy/spec/stage-4.md -> stage-4/",
+  "HELD_PATHS": "/Users/Shared/dark-factory/kits/sf-buildathon-2026/challenges/toy/test/**",
+  "CHECK_CMD": "cd /Users/Shared/dark-factory/kits/sf-buildathon-2026 && .venv/bin/python -m harness run --track toy --repo <your clone> --stage N --mode isolated --out <new empty dir under the run's checks/ folder>",
+  "SERVICE_NOTES": "the service reads PORT from the environment, answers the health and reset routes the stage-1 requirements describe, and must start in a container with no outbound network"
+}

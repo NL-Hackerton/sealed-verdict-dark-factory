@@ -1,0 +1,7 @@
+{
+  "TASK_TITLE": "Company research service (prior-edition practice task, first two stages)",
+  "STAGE_LIST": "1. /Users/Shared/dark-factory/kits/sf-buildathon-2026/challenges/dossier/spec/stage-1.md -> stage-1/\n2. /Users/Shared/dark-factory/kits/sf-buildathon-2026/challenges/dossier/spec/stage-2.md -> stage-2/\n(This run covers stages 1 and 2 only; stop after stage 2 is accepted.)",
+  "HELD_PATHS": "/Users/Shared/dark-factory/kits/sf-buildathon-2026/challenges/dossier/test/**",
+  "CHECK_CMD": "cd /Users/Shared/dark-factory/kits/sf-buildathon-2026 && .venv/bin/python -m harness run --track dossier --repo <your clone> --stage N --mode isolated --out <new empty dir under the run's checks/ folder>. The mock web every provider is replaced with during checks is described in /Users/Shared/dark-factory/kits/sf-buildathon-2026/challenges/dossier/web/README.md",
+  "SERVICE_NOTES": "everything the service needs is in the requirement files; it reads its port and every provider address and key from the environment and must start in a container with no outbound network"
+}

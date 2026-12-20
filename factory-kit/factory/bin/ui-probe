@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Drive UI scenarios in Chromium and record failures. See factory/checks/ui_probe.py."""
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+from checks import ui_probe  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(ui_probe.main())

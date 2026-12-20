@@ -1,0 +1,14 @@
+@lead You are the lead of this factory. Build stage {{STAGE_N}} of the task below with the band. This message is the only human input for this stage: do not ask me anything and do not wait for me; resolve everything inside the band and report blockers with evidence in your FINAL.
+
+Task: {{TASK_TITLE}}
+Hub repository (every seat pushes here): {{HUB}}
+Your clone: {{SEAT_ROOT}}/lead   Builder: {{SEAT_ROOT}}/builder   Verifier: {{SEAT_ROOT}}/verifier   Auditor: {{SEAT_ROOT}}/auditor
+
+Stage {{STAGE_N}} requirements file: {{STAGE_SPEC}}
+Stage folder: stage-{{STAGE_N}}/ ({{CARRY_FORWARD}})
+
+Shipped checks (a partial sample of the judges' tests; no seat reads their sources, the verifier and auditor run them): {{HELD_PATHS}}
+Check command: {{CHECK_CMD}}
+Service contract: {{SERVICE_NOTES}}
+
+Update plan/run.json for this stage, open it, and post the stage FINAL when it is accepted or cannot progress.

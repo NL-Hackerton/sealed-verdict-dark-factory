@@ -1,0 +1,69 @@
+{
+  "providers": {
+    "hive": {
+      "name": "Hive (OpenAI-compatible)",
+      "base_url": "https://api-cdn.thehive.ai/api/v3",
+      "key_file": "hive.key",
+      "models": {
+        "deepseek-ai/deepseek-v4.1-flash-1017": {
+          "name": "DeepSeek V4.1 Flash",
+          "context": 1000000,
+          "output": 32768
+        },
+        "zai-org/glm-5.3-flash": {
+          "name": "GLM-5.3 Flash",
+          "context": 200000,
+          "output": 32768
+        }
+      }
+    },
+    "opencode": {
+      "builtin": true,
+      "name": "OpenCode Zen (free models, no key)"
+    },
+    "deepseek": {
+      "name": "DeepSeek API (Anthropic-compatible endpoint)",
+      "anthropic_base_url": "https://api.deepseek.com/anthropic",
+      "key_command": "/Users/hajung/.local/bin/pkh get api.deepseek.key",
+      "https_proxy": "http://127.0.0.1:18888"
+    }
+  },
+  "seats": {
+    "lead": {
+      "harness": "Claude Code",
+      "transport": "claude-code-cli",
+      "runtime": "claude",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "effort": "high",
+      "description": "Plans the work, rules on ambiguity, hands off and runs the acceptance gate"
+    },
+    "builder": {
+      "harness": "OpenCode",
+      "transport": "opencode",
+      "runtime": "opencode",
+      "provider": "opencode",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "effort": "high",
+      "description": "Builds the product in the open stage folder and offers candidates"
+    },
+    "verifier": {
+      "harness": "OpenCode",
+      "transport": "opencode",
+      "runtime": "opencode",
+      "provider": "opencode",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "effort": "high",
+      "description": "Writes a sealed acceptance suite from the requirements and judges candidates"
+    },
+    "auditor": {
+      "harness": "OpenCode",
+      "transport": "opencode",
+      "runtime": "opencode",
+      "provider": "opencode",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "effort": "high",
+      "description": "Audits requirement gaps, screens and maintainability and can block candidates"
+    }
+  }
+}

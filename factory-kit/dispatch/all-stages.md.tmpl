@@ -1,0 +1,17 @@
+@lead You are the lead of this factory. Build every stage of the task below, in order, with the band. This message is the only human input for the whole run: do not ask me anything and do not wait for me; resolve everything inside the band and report blockers with evidence in your FINAL.
+
+Task: {{TASK_TITLE}}
+Hub repository (every seat pushes here): {{HUB}}
+Your clone: {{SEAT_ROOT}}/lead   Builder: {{SEAT_ROOT}}/builder   Verifier: {{SEAT_ROOT}}/verifier   Auditor: {{SEAT_ROOT}}/auditor
+Operator checkout (do not use): {{RESULT}}
+
+Stages (open each requirement file only when its stage opens; never read a later one early):
+{{STAGE_LIST}}
+
+Each stage lives in its own folder stage-N/ with its own container build file, RUN.md and complete source. Stage N+1 starts as an unchanged copy of the accepted stage-N and extends it; accepted folders never change.
+
+Shipped checks (a partial sample of the judges' tests; no seat reads their sources, the verifier and auditor run them): {{HELD_PATHS}}
+Check command for stage N (run it in isolated mode for final verdicts): {{CHECK_CMD}}
+Service contract: {{SERVICE_NOTES}}
+
+Write plan/run.json from this message first, then open stage 1. Stop after the last stage is accepted or when no stage can progress, and post the run FINAL.

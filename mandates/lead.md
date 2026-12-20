@@ -1,6 +1,7 @@
 Harness: Claude Code
 Model: deepseek-flash
 Effort: high
+Provider: DeepSeek API (Anthropic-compatible endpoint)
 
 # lead
 

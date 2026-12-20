@@ -1,0 +1,59 @@
+# {{PROJECT_NAME}}
+
+{{ONE_LINE}}
+
+This repository is the **{{PROJECT_NAME}}** submission to the Dark Factory Hackathon
+(Starfield Labs × BAND). It holds the run our factory made from a single dispatch, the
+factory itself, and the room it worked in.
+
+## How to read this repository
+
+| Path | What it is |
+|---|---|
+| `FACTORY.md` | the factory: seats, protocol, rules enforced in code, isolation, costs, failures, how to stand it up |
+| `mandates/` | one generic mandate per seat (`lead.md`, `builder.md`, `verifier.md`, `auditor.md`), each starting with its harness, model and effort |
+| `factory/` | the factory's tools: guard, ownership hook, acceptance gate, offline and screen checks, room scans |
+| `room.json` | the Band room of the submitted run, downloaded unchanged from the Band console |
+| `usage.json` | model tokens of the Claude Code seat sessions (`harness usage`); OpenCode sessions are reported in `FACTORY.md` |
+| `dispatch/` | the one human message of the run, exactly as sent |
+| `stage-N/` | the service each stage produced: `Dockerfile`, `RUN.md`, source. Each folder builds and runs on its own in a container with no outbound network |
+| `plan/` | the lead's run plan, acceptance maps, rulings and accepted revisions |
+| `verification/` | the verifier's sealed acceptance suites, verdicts and planted-fault records |
+| `audit/` | the auditor's requirement-gap audits, screen probes and reviews |
+
+Every commit under `stage-N/`, `plan/`, `verification/` and `audit/` was made by a seat
+(`<seat>@factory.local`). Operator commits (`operator@factory.local`) only add the factory,
+the mandates, this README, `FACTORY.md` and `room.json`.
+
+## Results of the submitted run
+
+{{RESULTS_TABLE}}
+
+## Run a stage
+
+```sh
+cd stage-N
+docker build -t stage-N .
+docker run --rm --network none -e PORT=8080 -p 8080:8080 stage-N
+```
+
+Each `stage-N/RUN.md` has the exact instructions for that stage.
+
+## Reused open source, models and tools
+
+| Name | Version | License | How it was used |
+|---|---|---|---|
+| BAND Desktop / Band CLI | {{BAND_VERSION}} | BAND terms | seats, rooms, handoffs (required technology) |
+| Claude Code | {{CLAUDE_CODE_VERSION}} | Anthropic terms | harness of the lead for the whole run and of the other seats after the free tier ran out |
+| OpenCode | {{OPENCODE_VERSION}} | MIT | harness of builder, verifier and auditor until the free tier ran out |
+| DeepSeek V4.1 Flash | `deepseek-flash` (DeepSeek API) and `opencode/deepseek-v4.1-flash-free` (OpenCode Zen) | MIT | model of all four seats (open weights) |
+| Playwright for Python, pytest, httpx | pinned in the factory venv | Apache-2.0, MIT, BSD-3-Clause | screen probes and acceptance suites |
+| Organizer harness | {{HARNESS_REF}} | Apache-2.0 | stage checks (not included in this repository) |
+
+The factory's own tools under `factory/` and the mandates were written for this factory
+before kickoff, as the rules allow ("your own earlier tools are fine"); the service code
+under `stage-N/` was written by the seats during the submitted run.
+
+## License
+
+MIT, see `LICENSE`.

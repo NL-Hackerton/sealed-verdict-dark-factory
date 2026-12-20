@@ -1,0 +1,15 @@
+{
+  "workspace": "/Users/Shared/dark-factory/runs/submit5",
+  "sessions": 4,
+  "models": {
+    "deepseek-flash": {
+      "input": 885948,
+      "cache_write": 0,
+      "cache_read": 161188480,
+      "output": 986622,
+      "first": "2026-12-20T16:32:57.451Z",
+      "last": "2026-12-20T19:36:46.851Z",
+      "sessions": 4
+    }
+  }
+}
