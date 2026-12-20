@@ -1,0 +1,34 @@
+[
+  {
+    "id": "M-1",
+    "description": "heron version suffix rank transposed a and b (b compared older than a)",
+    "caught_by": [
+      "R-42_heron_and_crane_order_grammar"
+    ],
+    "sha": "5b4a14d6db8025c2ca34fc5ab241edf2346a140c"
+  },
+  {
+    "id": "M-2",
+    "description": "planner ignored yanked releases when choosing target versions and upgraded to a yanked release",
+    "caught_by": [
+      "R-44_yanks"
+    ],
+    "sha": "5b4a14d6db8025c2ca34fc5ab241edf2346a140c"
+  },
+  {
+    "id": "M-3",
+    "description": "freeze start day treated as exclusive (from day not frozen), so a plan on the from day upgraded a frozen deployment",
+    "caught_by": [
+      "R-45_freezes"
+    ],
+    "sha": "5b4a14d6db8025c2ca34fc5ab241edf2346a140c"
+  },
+  {
+    "id": "M-4",
+    "description": "dashboard exposure state priority checked overdue before exploited",
+    "caught_by": [
+      "R-48_dashboard_dom_fleet_filter_refresh_browser"
+    ],
+    "sha": "5b4a14d6db8025c2ca34fc5ab241edf2346a140c"
+  }
+]
