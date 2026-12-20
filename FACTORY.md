@@ -8,8 +8,8 @@ that are enforced by tools, not only by instructions: the judging seats write th
 from the requirement text before they may open the code, seal them by hash, and the builder
 can neither read nor run them.
 
-**Submitted run:** one dispatch, two of four stages accepted in 2 h 55 min (stage 1 after
-2 h 07 min, stage 2 after another 47 min), both folders passing the organizer's shipped
+**Submitted run:** one dispatch, two of four stages accepted within 3 h 00 min (stage 1 after
+2 h 08 min, stage 2 after another 52 min, by the room log), both folders passing the organizer's shipped
 checks in isolated mode (stage 1: 8/8; stage 2: 8/8 regression and 12/12), one BLOCK per
 stage that changed the code, four planted faults caught per stage, one human message, about
 1.16 USD of model spend. The run stopped early in stage 3 when the paid provider account
@@ -155,11 +155,11 @@ the source tree never changes a run in progress.
 | Item | Measured |
 |---|---|
 | Dispatch | 2026-12-20 16:32:52 UTC, one message to `@lead` with all four stages |
-| Stage 1 accepted | 18:40 UTC (2 h 07 min), sha `7a1c759`; verifier sealed suite 64/64 effective, shipped checks 8/8 isolated, 4/4 planted faults caught; auditor probes 117/117 |
-| Stage 2 accepted | 19:28 UTC (+47 min), sha `5b4a14d`; sealed suite 88/88, shipped checks 8/8 and 12/12 isolated, 4/4 planted faults caught, 11 crafted import mutants rejected; auditor feature probes 298/298 |
+| Stage 1 accepted | lead FINAL at 18:41:00 UTC (2 h 08 min), sha `7a1c759`; verifier sealed suite 64/64 effective, shipped checks 8/8 isolated, 4/4 planted faults caught; auditor probes 117/117 |
+| Stage 2 accepted | lead FINAL at 19:32:38 UTC (2 h 59 min 46 s), sha `5b4a14d`; sealed suite 88/88, shipped checks 8/8 and 12/12 isolated, 4/4 planted faults caught, 11 crafted import mutants rejected; auditor feature probes 298/298 |
 | Bad work caught | stage 1: auditor BLOCK on `a8f7352` (an oversized `limit` and an unbounded day value crashed requests with 500); stage 2: auditor BLOCK on `26b64d2` (import accepted crafted documents whose recomputed checksum hid violated invariants). Each fixed by the builder and re-judged before acceptance |
 | Objective | verifier's fresh seeds, mean loss: stage 1 1,119,369 vs 1,617,125 for the starting policy; stage 2 1,187,372 vs 1,566,670 |
-| Stage 3 | opened at 19:33 UTC; the run stopped at 19:36 UTC when the DeepSeek API returned `402 Insufficient Balance` to every paid seat. `stage-3/` was a copy of the accepted stage 2 with no stage-3 work and is not part of this submission |
+| Stage 3 | opened with the stage 2 FINAL; the run stopped at 19:36 UTC when the DeepSeek API returned `402 Insufficient Balance` to every paid seat. `stage-3/` was a copy of the accepted stage 2 with no stage-3 work and is not part of this submission |
 | Human input | one message (the dispatch); `room-stats`: 1 human text message, commit shares builder 34 %, auditor 28 %, lead 19 %, verifier 19 %, no flags |
 | Model spend | DeepSeek API, actual charge about 1.16 USD (account balance before and after, off-peak rate); 2.42 USD at peak list prices (`ops/seat-cost.py`). `usage.json` covers the Claude Code sessions (986,622 output tokens of `deepseek-flash`). OpenCode Zen free tier, not in `usage.json`: builder 63 calls (410 k input, 44 k output tokens), verifier 101 calls (746 k, 103 k), auditor 57 calls (202 k, 27 k), no charge |
 

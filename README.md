@@ -33,11 +33,11 @@ band had only copied from stage 2 before the run stopped; its history stays in g
 
 | Stage | Accepted | Time from dispatch | Organizer's shipped checks (isolated) | BLOCK rounds | Planted faults caught |
 |---|---|---|---|---|---|
-| 1 | `7a1c759` | 2 h 07 min | stage 1: 8/8 | 1 (auditor: crashes on an oversized limit and day value) | 4/4 |
-| 2 | `5b4a14d` | 2 h 55 min | stage 1: 8/8, stage 2: 12/12 | 1 (auditor: import accepted crafted documents) | 4/4 |
+| 1 | `7a1c759` | 2 h 08 min | stage 1: 8/8 | 1 (auditor: crashes on an oversized limit and day value) | 4/4 |
+| 2 | `5b4a14d` | 3 h 00 min | stage 1: 8/8, stage 2: 12/12 | 1 (auditor: import accepted crafted documents) | 4/4 |
 | 3 | not reached | - | - | - | - |
 
-One human message (the dispatch, `dispatch/dispatch-1.md`). Stage 3 opened at 2 h 59 min; three
+One human message (the dispatch, `dispatch/dispatch-1.md`). Stage 3 opened with the stage 2 FINAL; four
 minutes later the paid model account ran out of balance and the run stopped, so this repository
 holds `stage-1/` and `stage-2/` only. Model spend: about 1.16 USD on the DeepSeek API plus the
 OpenCode Zen free tier. Measurements, the operator's infrastructure actions during the run and
