@@ -1,4 +1,4 @@
-"""SQLite persistence for the Exposure service."""
+"""SQLite persistence for the Exposure service (stage 2)."""
 from __future__ import annotations
 
 import contextlib
@@ -20,13 +20,15 @@ CREATE TABLE IF NOT EXISTS deployments (
     last_scan_day TEXT
 );
 CREATE TABLE IF NOT EXISTS releases (
+    ecosystem TEXT NOT NULL,
     package TEXT NOT NULL,
     version TEXT NOT NULL,
     day TEXT NOT NULL,
-    PRIMARY KEY (package, version)
+    PRIMARY KEY (ecosystem, package, version)
 );
 CREATE TABLE IF NOT EXISTS advisories (
     advisory_id TEXT PRIMARY KEY,
+    ecosystem TEXT NOT NULL,
     package TEXT NOT NULL,
     ranges TEXT NOT NULL,
     severity INTEGER NOT NULL,
@@ -57,6 +59,7 @@ CREATE TABLE IF NOT EXISTS exposures (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     deployment_id TEXT NOT NULL,
     advisory_id TEXT NOT NULL,
+    ecosystem TEXT NOT NULL,
     package TEXT NOT NULL,
     version TEXT NOT NULL,
     opened_day TEXT NOT NULL,
@@ -67,6 +70,20 @@ CREATE TABLE IF NOT EXISTS plans (
     day TEXT PRIMARY KEY,
     slots INTEGER NOT NULL,
     upgrades TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS yanks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ecosystem TEXT NOT NULL,
+    package TEXT NOT NULL,
+    version TEXT NOT NULL,
+    day TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS freezes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    deployment_id TEXT NOT NULL,
+    from_day TEXT NOT NULL,
+    until_day TEXT NOT NULL,
+    day TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS idempotency (
     caller TEXT NOT NULL,
@@ -81,7 +98,8 @@ CREATE TABLE IF NOT EXISTS idempotency (
 
 ALL_TABLES = (
     "meta", "teams", "roles", "used_tokens", "deployments", "releases", "advisories",
-    "scans", "changes", "token_grants", "exposures", "plans", "idempotency",
+    "scans", "changes", "token_grants", "exposures", "plans", "yanks", "freezes",
+    "idempotency",
 )
 
 
@@ -148,34 +166,47 @@ class Store:
                 "team_id": team_id,
                 "criticality": criticality,
                 "windows": json.loads(windows),
-                "packages": {item["package"]: item["version"] for item in json.loads(packages)},
+                "packages": {(item["ecosystem"], item["package"]): item["version"]
+                             for item in json.loads(packages)},
                 "last_scan_day": int(last_scan) if last_scan is not None else None,
             }
-        releases = {}
-        for package, version in conn.execute(
-                "SELECT package, version FROM releases ORDER BY package, version"):
-            releases.setdefault(package, set()).add(version)
+        releases = [
+            {"ecosystem": row[0], "package": row[1], "version": row[2], "day": int(row[3])}
+            for row in conn.execute(
+                "SELECT ecosystem, package, version, day FROM releases "
+                "ORDER BY ecosystem, package, version")]
         advisories = {}
         by_package = {}
         for row in conn.execute(
-                "SELECT advisory_id, package, ranges, severity, likelihood, published_day, "
-                "exploited_day FROM advisories ORDER BY advisory_id"):
+                "SELECT advisory_id, ecosystem, package, ranges, severity, likelihood, "
+                "published_day, exploited_day FROM advisories ORDER BY advisory_id"):
             advisory = {
-                "advisory_id": row[0], "package": row[1], "ranges": json.loads(row[2]),
-                "severity": row[3], "likelihood": row[4], "published_day": int(row[5]),
-                "exploited_day": int(row[6]) if row[6] is not None else None,
+                "advisory_id": row[0], "ecosystem": row[1], "package": row[2],
+                "ranges": json.loads(row[3]), "severity": row[4], "likelihood": row[5],
+                "published_day": int(row[6]),
+                "exploited_day": int(row[7]) if row[7] is not None else None,
             }
             advisories[row[0]] = advisory
-            by_package.setdefault(row[1], []).append(row[0])
+            by_package.setdefault((row[1], row[2]), []).append(row[0])
         open_exposures = {}
         for row in conn.execute(
-                "SELECT deployment_id, advisory_id, package, version, opened_day, fix_by "
-                "FROM exposures WHERE closed_day IS NULL"):
+                "SELECT deployment_id, advisory_id, ecosystem, package, version, opened_day, "
+                "fix_by FROM exposures WHERE closed_day IS NULL"):
             open_exposures.setdefault(row[0], {})[row[1]] = {
-                "deployment_id": row[0], "advisory_id": row[1], "package": row[2],
-                "version": row[3], "opened_day": int(row[4]), "fix_by": int(row[5]),
+                "deployment_id": row[0], "advisory_id": row[1], "ecosystem": row[2],
+                "package": row[3], "version": row[4], "opened_day": int(row[5]),
+                "fix_by": int(row[6]),
             }
         planned_days = {int(row[0]) for row in conn.execute("SELECT day FROM plans")}
+        yanks = [
+            {"ecosystem": row[0], "package": row[1], "version": row[2], "day": int(row[3])}
+            for row in conn.execute(
+                "SELECT ecosystem, package, version, day FROM yanks ORDER BY id")]
+        freezes = {}
+        for row in conn.execute(
+                "SELECT deployment_id, from_day, until_day, day FROM freezes ORDER BY id"):
+            freezes.setdefault(row[0], []).append(
+                {"from": int(row[1]), "until": int(row[2]), "day": int(row[3])})
         idempotency = {}
         for caller, key, path, body, status, response in conn.execute(
                 "SELECT caller, idem_key, path, body, status, response FROM idempotency"):
@@ -193,6 +224,8 @@ class Store:
             "advisories_by_package": by_package,
             "open_exposures": open_exposures,
             "planned_days": planned_days,
+            "yanks": yanks,
+            "freezes": freezes,
             "idempotency": idempotency,
         }
 
@@ -213,15 +246,18 @@ class Store:
                 "windows": json.loads(windows), "packages": json.loads(packages),
                 "last_scan_day": int(last_scan) if last_scan is not None else None,
             })
-        releases = [{"package": r[0], "version": r[1], "day": int(r[2])} for r in conn.execute(
-            "SELECT package, version, day FROM releases ORDER BY package, version")]
-        advisories = [{
-            "advisory_id": r[0], "package": r[1], "ranges": json.loads(r[2]),
-            "severity": r[3], "likelihood": r[4], "published_day": int(r[5]),
-            "exploited_day": int(r[6]) if r[6] is not None else None,
+        releases = [{
+            "ecosystem": r[0], "package": r[1], "version": r[2], "day": int(r[3]),
         } for r in conn.execute(
-            "SELECT advisory_id, package, ranges, severity, likelihood, published_day, "
-            "exploited_day FROM advisories ORDER BY advisory_id")]
+            "SELECT ecosystem, package, version, day FROM releases "
+            "ORDER BY ecosystem, package, version")]
+        advisories = [{
+            "advisory_id": r[0], "ecosystem": r[1], "package": r[2], "ranges": json.loads(r[3]),
+            "severity": r[4], "likelihood": r[5], "published_day": int(r[6]),
+            "exploited_day": int(r[7]) if r[7] is not None else None,
+        } for r in conn.execute(
+            "SELECT advisory_id, ecosystem, package, ranges, severity, likelihood, "
+            "published_day, exploited_day FROM advisories ORDER BY advisory_id")]
         scans = [{"deployment_id": r[0], "day": int(r[1]), "packages": json.loads(r[2])}
                  for r in conn.execute(
                      "SELECT deployment_id, day, packages FROM scans ORDER BY id")]
@@ -232,16 +268,24 @@ class Store:
                         for r in conn.execute(
                             "SELECT day, kind, target, token FROM token_grants ORDER BY id")]
         exposures = [{
-            "deployment_id": r[0], "advisory_id": r[1], "package": r[2], "version": r[3],
-            "opened_day": int(r[4]), "fix_by": int(r[5]),
-            "closed_day": int(r[6]) if r[6] is not None else None,
+            "deployment_id": r[0], "advisory_id": r[1], "ecosystem": r[2], "package": r[3],
+            "version": r[4], "opened_day": int(r[5]), "fix_by": int(r[6]),
+            "closed_day": int(r[7]) if r[7] is not None else None,
         } for r in conn.execute(
-            "SELECT deployment_id, advisory_id, package, version, opened_day, fix_by, "
-            "closed_day FROM exposures ORDER BY id")]
+            "SELECT deployment_id, advisory_id, ecosystem, package, version, opened_day, "
+            "fix_by, closed_day FROM exposures ORDER BY id")]
         plan_rows = conn.execute("SELECT day, slots, upgrades FROM plans").fetchall()
         plan_rows.sort(key=lambda r: int(r[0]))
         plans = [{"day": int(r[0]), "slots": r[1], "upgrades": json.loads(r[2])}
                  for r in plan_rows]
+        yanks = [{
+            "ecosystem": r[0], "package": r[1], "version": r[2], "day": int(r[3]),
+        } for r in conn.execute(
+            "SELECT ecosystem, package, version, day FROM yanks ORDER BY id")]
+        freezes = [{
+            "deployment_id": r[0], "from": int(r[1]), "until": int(r[2]), "day": int(r[3]),
+        } for r in conn.execute(
+            "SELECT deployment_id, from_day, until_day, day FROM freezes ORDER BY id")]
         idempotency = [{
             "caller": r[0], "key": r[1], "path": r[2], "body": r[3], "status": r[4],
             "response": r[5],
@@ -253,7 +297,8 @@ class Store:
             "teams": teams, "roles": roles, "used_tokens": used_tokens,
             "deployments": deployments, "releases": releases, "advisories": advisories,
             "scans": scans, "changes": changes, "token_grants": token_grants,
-            "exposures": exposures, "plans": plans, "idempotency": idempotency,
+            "exposures": exposures, "plans": plans, "yanks": yanks, "freezes": freezes,
+            "idempotency": idempotency,
         }
 
     def replace_all(self, state: dict) -> None:
@@ -272,15 +317,16 @@ class Store:
                 [(d["deployment_id"], d["team_id"], d["criticality"], json_dump(d["windows"]),
                   json_dump(d["packages"]), day_text(d["last_scan_day"]))
                  for d in state["deployments"]])
-            conn.executemany("INSERT INTO releases(package, version, day) VALUES(?, ?, ?)",
-                             [(r["package"], r["version"], day_text(r["day"]))
-                              for r in state["releases"]])
             conn.executemany(
-                "INSERT INTO advisories(advisory_id, package, ranges, severity, likelihood, "
-                "published_day, exploited_day) VALUES(?, ?, ?, ?, ?, ?, ?)",
-                [(a["advisory_id"], a["package"], json_dump(a["ranges"]), a["severity"],
-                  a["likelihood"], day_text(a["published_day"]), day_text(a["exploited_day"]))
-                 for a in state["advisories"]])
+                "INSERT INTO releases(ecosystem, package, version, day) VALUES(?, ?, ?, ?)",
+                [(r["ecosystem"], r["package"], r["version"], day_text(r["day"]))
+                 for r in state["releases"]])
+            conn.executemany(
+                "INSERT INTO advisories(advisory_id, ecosystem, package, ranges, severity, "
+                "likelihood, published_day, exploited_day) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+                [(a["advisory_id"], a["ecosystem"], a["package"], json_dump(a["ranges"]),
+                  a["severity"], a["likelihood"], day_text(a["published_day"]),
+                  day_text(a["exploited_day"])) for a in state["advisories"]])
             conn.executemany("INSERT INTO scans(deployment_id, day, packages) VALUES(?, ?, ?)",
                              [(s["deployment_id"], day_text(s["day"]), json_dump(s["packages"]))
                               for s in state["scans"]])
@@ -292,14 +338,23 @@ class Store:
                 [(day_text(g["day"]), g["kind"], g["target"], g["token"])
                  for g in state["token_grants"]])
             conn.executemany(
-                "INSERT INTO exposures(deployment_id, advisory_id, package, version, opened_day, "
-                "fix_by, closed_day) VALUES(?, ?, ?, ?, ?, ?, ?)",
-                [(e["deployment_id"], e["advisory_id"], e["package"], e["version"],
-                  day_text(e["opened_day"]), day_text(e["fix_by"]), day_text(e["closed_day"]))
-                 for e in state["exposures"]])
+                "INSERT INTO exposures(deployment_id, advisory_id, ecosystem, package, version, "
+                "opened_day, fix_by, closed_day) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+                [(e["deployment_id"], e["advisory_id"], e["ecosystem"], e["package"],
+                  e["version"], day_text(e["opened_day"]), day_text(e["fix_by"]),
+                  day_text(e["closed_day"])) for e in state["exposures"]])
             conn.executemany("INSERT INTO plans(day, slots, upgrades) VALUES(?, ?, ?)",
                              [(day_text(p["day"]), p["slots"], json_dump(p["upgrades"]))
                               for p in state["plans"]])
+            conn.executemany(
+                "INSERT INTO yanks(ecosystem, package, version, day) VALUES(?, ?, ?, ?)",
+                [(y["ecosystem"], y["package"], y["version"], day_text(y["day"]))
+                 for y in state["yanks"]])
+            conn.executemany(
+                "INSERT INTO freezes(deployment_id, from_day, until_day, day) "
+                "VALUES(?, ?, ?, ?)",
+                [(f["deployment_id"], day_text(f["from"]), day_text(f["until"]),
+                  day_text(f["day"])) for f in state["freezes"]])
             conn.executemany(
                 "INSERT INTO idempotency(caller, idem_key, path, body, status, response) "
                 "VALUES(?, ?, ?, ?, ?, ?)",
