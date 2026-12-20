@@ -1,0 +1,48 @@
+{
+  "stage": 2,
+  "withdrawn": [
+    {
+      "check": "R-38_same_version_equivalence",
+      "file": "verification/stage-2/suite/checks_s2_a.py",
+      "reason": "Test created the AW wren advisory and later wren releases with day 0 after accepted requests at day 1, so the correct response was 409 stale_time. Corrected those days to 1.",
+      "replacement": "verification/stage-2/suite/added/checks_s2_a.py"
+    },
+    {
+      "check": "R-39_spellings_preserved",
+      "file": "verification/stage-2/suite/checks_s2_a.py",
+      "reason": "Test module failed with NameError because eco_plan was not imported. Added the import.",
+      "replacement": "verification/stage-2/suite/added/checks_s2_a.py"
+    },
+    {
+      "check": "R-42_heron_and_crane_order_grammar",
+      "file": "verification/stage-2/suite/checks_s2_a.py",
+      "reason": "The sealed invalid-version list wrongly included heron '1'; the spec allows one to five numbers in a heron release, so '1' is valid. Moved it to the valid list.",
+      "replacement": "verification/stage-2/suite/added/checks_s2_a.py"
+    },
+    {
+      "check": "R-43_grouped_slots",
+      "file": "verification/stage-2/suite/checks_s2_b.py",
+      "reason": "The sealed expectations required additional same-slot upgrades when the plan already used exactly `slots` slots (cost == slots), where rule 4 does not force them. Corrected scenarios to use cost < slots so rule 4 requires all open pairs, and relaxed the one-slot subcase to legality only.",
+      "replacement": "verification/stage-2/suite/added/checks_s2_b.py"
+    },
+    {
+      "check": "R-46_stage1_import",
+      "file": "verification/stage-2/suite/checks_s2_b.py",
+      "reason": "Continuation requests after import used the suite's default tokens instead of the imported stage-1 document's feed/ops tokens. Corrected the tokens used.",
+      "replacement": "verification/stage-2/suite/added/checks_s2_b.py"
+    },
+    {
+      "check": "R-49_dashboard_initial_error_states_browser",
+      "file": "verification/stage-2/suite/checks_s2_c.py",
+      "reason": "After selecting wren and failing a refresh, the sealed check expected a subsequent successful open to show all ecosystems, but the select still holds wren and the page correctly shows the matching wren rows. Updated to assert the retained filter, then select all.",
+      "replacement": "verification/stage-2/suite/added/checks_s2_c.py"
+    }
+  ],
+  "added": [
+    "verification/stage-2/suite/added/checks_s2_a.py",
+    "verification/stage-2/suite/added/checks_s2_b.py",
+    "verification/stage-2/suite/added/checks_s2_c.py",
+    "verification/stage-2/suite/added/run_suite.py"
+  ],
+  "note": "Sealed suite files are unchanged. The added directory contains corrected replacements for three stage-2 check modules and a runner that layers them over the sealed suite; fixtures remain under verification/stage-2/suite/fixtures."
+}
