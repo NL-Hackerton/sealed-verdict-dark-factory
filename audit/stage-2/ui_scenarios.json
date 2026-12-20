@@ -1,0 +1,100 @@
+{
+  "scenarios": [
+    {
+      "name": "dashboard-initial",
+      "path": "/dashboard",
+      "actions": [],
+      "expect": {"text_present": [], "no_console_errors": true}
+    },
+    {
+      "name": "dashboard-open-ops",
+      "path": "/dashboard",
+      "actions": [
+        {"fill": "[data-testid=\"dashboard-token\"]", "value": "ui-ops-token"},
+        {"click": "[data-testid=\"dashboard-open\"]"},
+        {"wait_for": "[data-testid=\"summary-risk\"]"}
+      ],
+      "expect": {
+        "text_present": ["100", "80", "60", "20", "322200",
+                         "heron hlib", "crane clib", "wren wlib", "plain plib",
+                         "1.0.0+aaa", "exploited", "overdue", "open"],
+        "no_console_errors": true
+      }
+    },
+    {
+      "name": "dashboard-refresh",
+      "path": "/dashboard",
+      "actions": [
+        {"fill": "[data-testid=\"dashboard-token\"]", "value": "ui-ops-token"},
+        {"click": "[data-testid=\"dashboard-open\"]"},
+        {"wait_for": "[data-testid=\"summary-risk\"]"},
+        {"click": "[data-testid=\"dashboard-refresh\"]"},
+        {"wait_for": "[data-testid=\"summary-risk\"]"}
+      ],
+      "expect": {
+        "text_present": ["322200", "heron hlib", "plain plib"],
+        "no_console_errors": true
+      }
+    },
+    {
+      "name": "dashboard-wrong-unknown-token",
+      "path": "/dashboard",
+      "actions": [
+        {"fill": "[data-testid=\"dashboard-token\"]", "value": "not-a-token"},
+        {"click": "[data-testid=\"dashboard-open\"]"},
+        {"wait_for": "[data-testid=\"dashboard-error\"]"}
+      ],
+      "expect": {"text_present": [], "no_console_errors": false}
+    },
+    {
+      "name": "dashboard-wrong-team-token",
+      "path": "/dashboard",
+      "actions": [
+        {"fill": "[data-testid=\"dashboard-token\"]", "value": "ui-team-token"},
+        {"click": "[data-testid=\"dashboard-open\"]"},
+        {"wait_for": "[data-testid=\"dashboard-error\"]"}
+      ],
+      "expect": {"text_present": [], "no_console_errors": false}
+    },
+    {
+      "name": "dashboard-wrong-feed-token",
+      "path": "/dashboard",
+      "actions": [
+        {"fill": "[data-testid=\"dashboard-token\"]", "value": "ui-feed-token"},
+        {"click": "[data-testid=\"dashboard-open\"]"},
+        {"wait_for": "[data-testid=\"dashboard-error\"]"}
+      ],
+      "expect": {"text_present": [], "no_console_errors": false}
+    },
+    {
+      "name": "dashboard-wrong-scanner-token",
+      "path": "/dashboard",
+      "actions": [
+        {"fill": "[data-testid=\"dashboard-token\"]", "value": "ui-scanner-token"},
+        {"click": "[data-testid=\"dashboard-open\"]"},
+        {"wait_for": "[data-testid=\"dashboard-error\"]"}
+      ],
+      "expect": {"text_present": [], "no_console_errors": false}
+    },
+    {
+      "name": "dashboard-wrong-empty-token",
+      "path": "/dashboard",
+      "actions": [
+        {"fill": "[data-testid=\"dashboard-token\"]", "value": ""},
+        {"click": "[data-testid=\"dashboard-open\"]"},
+        {"wait_for": "[data-testid=\"dashboard-error\"]"}
+      ],
+      "expect": {"text_present": [], "no_console_errors": false}
+    },
+    {
+      "name": "dashboard-wrong-case-token",
+      "path": "/dashboard",
+      "actions": [
+        {"fill": "[data-testid=\"dashboard-token\"]", "value": "UI-OPS-TOKEN"},
+        {"click": "[data-testid=\"dashboard-open\"]"},
+        {"wait_for": "[data-testid=\"dashboard-error\"]"}
+      ],
+      "expect": {"text_present": [], "no_console_errors": false}
+    }
+  ]
+}
