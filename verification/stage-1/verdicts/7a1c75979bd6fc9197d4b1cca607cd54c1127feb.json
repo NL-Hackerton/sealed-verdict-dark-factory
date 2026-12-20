@@ -1,0 +1,47 @@
+{
+  "sha": "7a1c75979bd6fc9197d4b1cca607cd54c1127feb",
+  "stage": 1,
+  "verdict": "PASS",
+  "suite_seal_sha256": "1e0dc252df8be8237edd7ce9ff468bc8cd4597c4eaa9d57b4416b3e43625fb9f",
+  "isolated": true,
+  "regression_stages": [],
+  "checks": {
+    "passed": 64,
+    "failed": 0
+  },
+  "harness": {
+    "claimed_stage": 1,
+    "report": "checks/stage-1-7a1c759/report.json"
+  },
+  "objective": {
+    "name": "stage1_mean_quarter_loss_vs_starting_policy",
+    "baseline": 1617125.0,
+    "inputs": [
+      {
+        "seed": "9101",
+        "value": 1254871,
+        "baseline": 1773834
+      },
+      {
+        "seed": "9102",
+        "value": 996947,
+        "baseline": 1537484
+      },
+      {
+        "seed": "9103",
+        "value": 1106290,
+        "baseline": 1540057
+      }
+    ],
+    "mean": 1119369.3333333333,
+    "lower_is_better": true,
+    "parameters": {
+      "deployments": 60,
+      "teams": 6,
+      "packages": 30,
+      "advisories": 120,
+      "days": 30
+    }
+  },
+  "findings": []
+}

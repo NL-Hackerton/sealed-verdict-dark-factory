@@ -1,0 +1,38 @@
+[
+  {
+    "id": "M-1",
+    "description": "fix_by severity band boundary shifted: severity 90 fell into the 70-89 band (+30 instead of +7)",
+    "caught_by": [
+      "R-25_fix_by_severity_bands_and_flags",
+      "R-5_fix_by_set_at_open_never_changes"
+    ],
+    "sha": "7a1c75979bd6fc9197d4b1cca607cd54c1127feb"
+  },
+  {
+    "id": "M-2",
+    "description": "idempotency key reused with a different body returned the stored first response (201) instead of 409 idempotency_key_reuse",
+    "caught_by": [
+      "R-29_replay_every_endpoint_and_refusals",
+      "R-16_check_precedence_order",
+      "R-19_token_key_survives_rotation"
+    ],
+    "sha": "7a1c75979bd6fc9197d4b1cca607cd54c1127feb"
+  },
+  {
+    "id": "M-3",
+    "description": "planner returned slots + 1 upgrades, exceeding the slots limit",
+    "caught_by": [
+      "R-3_slots_zero_and_slot_limit"
+    ],
+    "sha": "7a1c75979bd6fc9197d4b1cca607cd54c1127feb"
+  },
+  {
+    "id": "M-4",
+    "description": "advisory range containment treated a version equal to fixed as inside the range",
+    "caught_by": [
+      "R-2_exposure_exact_range_membership",
+      "R-12_range_boundaries_and_nulls"
+    ],
+    "sha": "7a1c75979bd6fc9197d4b1cca607cd54c1127feb"
+  }
+]
