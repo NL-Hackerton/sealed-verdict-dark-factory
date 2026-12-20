@@ -222,9 +222,9 @@ def main() -> int:
             # refresh keeps token and current filter, picks up server change
             page.select_option('[data-testid="exposures-ecosystem"]', "wren")
             page.wait_for_timeout(400)
-            st, _ = api("POST", "/releases", OPS,
+            st, _ = api("POST", "/releases", "ui-feed-token",
                         {"ecosystem": "plain", "package": "dummy",
-                         "version": "1.0.1", "day": 101}, "dom-day-101")
+                         "version": f"1.0.{viewport['width']}", "day": 101}, f"dom-day-101-{viewport['width']}")
             check(f"{tag} server mutation day 101 ok", st == 201, st)
             page.fill('[data-testid="dashboard-token"]', OPS)
             page.click('[data-testid="dashboard-refresh"]')

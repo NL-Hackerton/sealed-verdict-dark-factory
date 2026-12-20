@@ -241,7 +241,7 @@ def section_versions():
                   st == 422 and err(p, "validation_failed"), (st, p))
     # >64 chars and non-ascii
     long_wren = "1.0.0+" + "a" * 60
-    long_crane = "1" + "a" * 63
+    long_crane = "1" + "a" * 64
     st, p = release("wren", "longw", long_wren, 0)
     check("wren version >64 chars -> 422", st == 422 and err(p, "validation_failed"), (st, p))
     st, p = release("crane", "longc", long_crane, 0)
@@ -322,6 +322,7 @@ def section_versions():
     # exposure boundaries in ecosystem order
     reset()
     release("heron", "hx", "1.0", 0)
+    release("heron", "hx", "2.0", 0)
     release("heron", "hx", "1.0.0", 0, k="dup-hx")
     st, p = release("heron", "hy", "1.0.0", 0)
     check("heron 1.0 vs 1.0.0 duplicate -> 409", call("POST", "/releases", FEED,
@@ -427,7 +428,7 @@ def section_yanks():
         ({"ecosystem": "heron", "package": "ylib", "version": "2.0", "day": 0, "x": 1},
          "extra key"),
         ({"ecosystem": "npm", "package": "ylib", "version": "2.0", "day": 0}, "bad ecosystem"),
-        ({"ecosystem": "heron", "package": "ylib", "version": "1.2", "day": 0},
+        ({"ecosystem": "heron", "package": "ylib", "version": "1.0-rc1", "day": 0},
          "invalid heron version"),
         ({"ecosystem": "heron", "package": "ylib", "version": "2.0", "day": -1},
          "negative day"),
@@ -503,7 +504,7 @@ def section_yanks():
     release("heron", "p", "1.0", 0)
     release("heron", "p", "2.0", 0)
     release("heron", "p", "3.0", 0)
-    advisory("Ap", "heron", "p", [{"introduced": "1.0", "fixed": "4.0"}], 50, 0, 0)
+    advisory("Ap", "heron", "p", [{"introduced": "1.0", "fixed": "3.0"}], 50, 0, 0)
     scan("d1", [("heron", "p", "1.0")], 0)
     before = exposures()[1]
     st, p = yank("heron", "p", "2.0", 0, k="yank-p-2")
@@ -551,7 +552,6 @@ def section_freezes():
         st, p = freeze("d1", 0, 0, 0, token=tok)
         check(f"freeze {who} -> 403", st == 403 and err(p, "forbidden"), (st, p))
     for body, label in (
-        ({"deployment_id": "d1", "from": 1, "until": 2, "day": 0}, "from >= day"),
         ({"deployment_id": "d1", "from": 0, "until": 0, "day": 1}, "from < day"),
         ({"deployment_id": "d1", "from": 3, "until": 2, "day": 0}, "until < from"),
         ({"deployment_id": "d1", "from": -1, "until": 2, "day": 0}, "negative from"),
@@ -669,16 +669,19 @@ def section_freezes():
 
 def section_grouped_slots():
     reset()
-    # Grouped same version: d1,d2,d3 run heron libz 1.0; d4 runs heron libz 1.5
-    # AH1 ranges [1.0,1.2) U [2.1,None): 1.0 exposed, 1.5 not exposed, 1.5/2.0 close, 2.1 does not
-    # AH2 range [1.5,2.1): d4 running 1.5 exposed, only 2.1 closes
+    # Grouped vs distinct versions on the same package:
+    # releases 1.0, 1.4, 1.5, 2.0, 2.1.
+    # AH1 ranges [1.0,1.3) U [2.0,None): d1..d3 running 1.0 exposed; 1.4/1.5 close AH1,
+    #   2.0/2.1 are back inside the second range (do not close); 1.5 is also inside AH2.
+    # AH2 range [1.5,2.1): d4 running 1.5 exposed; only 2.1 closes AH2 (and 2.1 opens AH1).
     release("heron", "libz", "1.0", 0)
+    release("heron", "libz", "1.4", 0)
     release("heron", "libz", "1.5", 0)
     release("heron", "libz", "2.0", 0)
     release("heron", "libz", "2.1", 0)
     st, p = advisory("AH1", "heron", "libz",
-                     [{"introduced": "1.0", "fixed": "1.2"},
-                      {"introduced": "2.1", "fixed": None}], 50, 0, 0)
+                     [{"introduced": "1.0", "fixed": "1.3"},
+                      {"introduced": "2.0", "fixed": None}], 50, 0, 0)
     check("AH1 multi-range advisory -> 201", st == 201, (st, p))
     st, p = advisory("AH2", "heron", "libz",
                      [{"introduced": "1.5", "fixed": "2.1"}], 90, 0, 0)
@@ -687,24 +690,22 @@ def section_grouped_slots():
     scan("d2", [("heron", "libz", "1.0")], 0)
     scan("d3", [("heron", "libz", "1.0")], 0)
     scan("d4", [("heron", "libz", "1.5")], 0)
-    st, p = plan(0, 2)
+    st, p = plan(0, 3)
     ups = p.get("plan", {}).get("upgrades", []) if isinstance(p, dict) else []
     by_dep = {u["deployment_id"]: u for u in ups}
     target123 = {u["version"] for d, u in by_dep.items() if d in ("d1", "d2", "d3")}
-    check("grouped plan day0 contains all four deployments",
+    check("grouped plan day0 contains all four deployments (rule 4 with slots=3)",
           st == 201 and set(by_dep) == {"d1", "d2", "d3", "d4"}, (st, p))
-    check("d1..d3 share one target version closing AH1 (1.5 or 2.0)",
-          len(target123) == 1 and list(target123)[0] in ("1.5", "2.0"), (st, p))
+    check("d1..d3 share one target version closing AH1 (1.4)",
+          len(target123) == 1 and list(target123)[0] == "1.4", (st, p))
     check("d4 upgrades to 2.1 (only closer for AH2)",
           by_dep.get("d4", {}).get("version") == "2.1"
           and by_dep.get("d4", {}).get("ecosystem") == "heron", (st, p))
     check("all upgrades carry deployment_id/ecosystem/package/version",
           all(set(u) == {"deployment_id", "ecosystem", "package", "version"} for u in ups),
           (st, p))
-    # single slot covers three deployments to same version; d4 requires second version = 2 slots
-    target = list(target123)[0]
-    slots_used = (1 if target != "2.1" else 0) + 1
-    check("slot count = 2 distinct non-plain versions", slots_used == 2, (st, p))
+    distinct = {(u["ecosystem"], u["package"], u["version"]) for u in ups}
+    check("slot count = 2 distinct non-plain versions", len(distinct) == 2, (st, p))
     # same version grouped takes one slot: simple case d1,d2,d3 only
     reset()
     release("heron", "g", "1.0", 0)
@@ -800,13 +801,17 @@ def section_yank_freeze_idempotency():
     release("plain", "x", "1.0.0", 0)
     st, p = yank("plain", "x", "1.0.0", 0, k="cross-1")
     check("yank plain x -> 200", st == 200 and p["yank"]["ecosystem"] == "plain", (st, p))
-    st, p = freeze("d1", 0, 0, 0, k="cross-1")
-    check("freeze reusing yank key -> 409 idempotency_key_reuse",
-          st == 409 and err(p, "idempotency_key_reuse"), (st, p))
     st, p = call("POST", "/releases", FEED,
                  {"package": "x", "version": "1.0.0", "day": 0}, "cross-1")
-    check("release reusing yank key -> 409 idempotency_key_reuse",
+    check("feed release reusing yank key -> 409 idempotency_key_reuse",
           st == 409 and err(p, "idempotency_key_reuse"), (st, p))
+    st, p = freeze("d1", 0, 0, 0, k="ops-cross")
+    check("ops freeze with key ops-cross -> 201", st == 201, (st, p))
+    st, p = call("POST", "/plans", OPS, {"day": 0, "slots": 1}, "ops-cross")
+    check("ops plan reusing freeze key -> 409 idempotency_key_reuse",
+          st == 409 and err(p, "idempotency_key_reuse"), (st, p))
+    st, p = freeze("d1", 0, 0, 0, k="cross-1")
+    check("ops freeze with feed's key (caller-scoped) -> 201", st == 201, (st, p))
 
 
 def main() -> int:

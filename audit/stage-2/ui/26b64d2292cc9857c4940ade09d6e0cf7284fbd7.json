@@ -1,0 +1,96 @@
+{
+  "base": "http://127.0.0.1:53106",
+  "scenarios": [
+    {
+      "name": "dashboard-initial",
+      "passed": true,
+      "failures": [],
+      "screenshots": [
+        "01-dashboard-initial-390x844.png",
+        "01-dashboard-initial-768x1024.png",
+        "01-dashboard-initial-1440x900.png"
+      ]
+    },
+    {
+      "name": "dashboard-open-ops",
+      "passed": true,
+      "failures": [],
+      "screenshots": [
+        "02-dashboard-open-ops-390x844.png",
+        "02-dashboard-open-ops-768x1024.png",
+        "02-dashboard-open-ops-1440x900.png"
+      ]
+    },
+    {
+      "name": "dashboard-refresh",
+      "passed": true,
+      "failures": [],
+      "screenshots": [
+        "03-dashboard-refresh-390x844.png",
+        "03-dashboard-refresh-768x1024.png",
+        "03-dashboard-refresh-1440x900.png"
+      ]
+    },
+    {
+      "name": "dashboard-wrong-unknown-token",
+      "passed": true,
+      "failures": [],
+      "screenshots": [
+        "04-dashboard-wrong-unknown-token-390x844.png",
+        "04-dashboard-wrong-unknown-token-768x1024.png",
+        "04-dashboard-wrong-unknown-token-1440x900.png"
+      ]
+    },
+    {
+      "name": "dashboard-wrong-team-token",
+      "passed": true,
+      "failures": [],
+      "screenshots": [
+        "05-dashboard-wrong-team-token-390x844.png",
+        "05-dashboard-wrong-team-token-768x1024.png",
+        "05-dashboard-wrong-team-token-1440x900.png"
+      ]
+    },
+    {
+      "name": "dashboard-wrong-feed-token",
+      "passed": true,
+      "failures": [],
+      "screenshots": [
+        "06-dashboard-wrong-feed-token-390x844.png",
+        "06-dashboard-wrong-feed-token-768x1024.png",
+        "06-dashboard-wrong-feed-token-1440x900.png"
+      ]
+    },
+    {
+      "name": "dashboard-wrong-scanner-token",
+      "passed": true,
+      "failures": [],
+      "screenshots": [
+        "07-dashboard-wrong-scanner-token-390x844.png",
+        "07-dashboard-wrong-scanner-token-768x1024.png",
+        "07-dashboard-wrong-scanner-token-1440x900.png"
+      ]
+    },
+    {
+      "name": "dashboard-wrong-empty-token",
+      "passed": true,
+      "failures": [],
+      "screenshots": [
+        "08-dashboard-wrong-empty-token-390x844.png",
+        "08-dashboard-wrong-empty-token-768x1024.png",
+        "08-dashboard-wrong-empty-token-1440x900.png"
+      ]
+    },
+    {
+      "name": "dashboard-wrong-case-token",
+      "passed": true,
+      "failures": [],
+      "screenshots": [
+        "09-dashboard-wrong-case-token-390x844.png",
+        "09-dashboard-wrong-case-token-768x1024.png",
+        "09-dashboard-wrong-case-token-1440x900.png"
+      ]
+    }
+  ],
+  "failures": 0
+}

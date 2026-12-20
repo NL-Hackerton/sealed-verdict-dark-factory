@@ -68,7 +68,7 @@ def main() -> int:
                          {"ecosystem": "crane", "package": "clib", "version": "1.0"}]}, "s1")
     check("scan mixed ecosystems", st == 200, (st, scan1))
     st, yank1 = call("POST", "/yanks", "rf",
-                     {"ecosystem": "crane", "package": "clib", "version": "2.0.0", "day": 0},
+                     {"ecosystem": "crane", "package": "clib", "version": "2.0-0", "day": 0},
                      "yank-key")
     check("yank crane clib 2.0 (equivalent spelling) -> 200",
           st == 200 and yank1 == {"yank": {"ecosystem": "crane", "package": "clib",
@@ -122,7 +122,7 @@ def main() -> int:
     check("deployment identical", call("GET", "/deployments/d1", "rt2") == dep_before)
     check("yank replay identical after kill -9",
           call("POST", "/yanks", "rf",
-               {"ecosystem": "crane", "package": "clib", "version": "2.0.0", "day": 0},
+               {"ecosystem": "crane", "package": "clib", "version": "2.0-0", "day": 0},
                "yank-key") == (200, yank1))
     check("freeze replay identical after kill -9",
           call("POST", "/freezes", "ro",
@@ -130,10 +130,12 @@ def main() -> int:
                "freeze-key") == (201, freeze1))
     check("plan replay identical after kill -9",
           call("POST", "/plans", "ro", {"day": 0, "slots": 1}, "plan-key") == (201, plan1))
+    st, p = call("POST", "/yanks", "rf",
+                 {"ecosystem": "crane", "package": "clib", "version": "2.0", "day": big},
+                 "yank-again")
     check("yanked state persisted -> already_yanked 409",
-          call("POST", "/yanks", "rf",
-               {"ecosystem": "crane", "package": "clib", "version": "2.0", "day": 0},
-               "yank-again")[0] == 409)
+          st == 409 and isinstance(p, dict) and p.get("error", {}).get("code") == "already_yanked",
+          (st, p))
     st, p = call("POST", "/plans", "ro", {"day": big + 5, "slots": 5}, "plan-bigfrozen")
     check("frozen state persisted: plan on frozen huge day excludes d1",
           st == 201 and p["plan"]["upgrades"] == [], (st, p))
