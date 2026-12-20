@@ -6,6 +6,12 @@ This repository is the **Sealed Verdict** submission to the Dark Factory Hackath
 (Starfield Labs × BAND). It holds the run our factory made from a single dispatch, the
 factory itself, and the room it worked in.
 
+| | |
+|---|---|
+| Team | Sealed Verdict (one participant) |
+| Track | Exposure, stages 1 and 2 accepted (`stage-1/` claims 1, `stage-2/` claims 2) |
+| Read first | `FACTORY.md`, then `room.json` and the stage folders |
+
 ## How to read this repository
 
 | Path | What it is |
