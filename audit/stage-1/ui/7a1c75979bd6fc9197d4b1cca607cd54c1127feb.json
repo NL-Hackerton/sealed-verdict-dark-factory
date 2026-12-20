@@ -1,0 +1,50 @@
+{
+  "sha": "7a1c75979bd6fc9197d4b1cca607cd54c1127feb",
+  "stage": 1,
+  "ui": false,
+  "ui_probe": null,
+  "note": "Stage 1 declares ui=false in plan/run.json; there are no screens, so factory/bin/ui-probe and ui scenarios are not applicable. HTTP contract, kill -9 restart, fix-verification and objective probes were run instead; see audit/stage-1/review/7a1c75979bd6fc9197d4b1cca607cd54c1127feb.md.",
+  "http_probe": {
+    "script": "audit/stage-1/probe.py",
+    "checks": 117,
+    "passed": 117,
+    "failed": 0,
+    "failures": []
+  },
+  "restart_probe": {
+    "script": "audit/stage-1/restart_probe.py",
+    "checks": 20,
+    "passed": 20,
+    "failed": 0
+  },
+  "fix_verification": {
+    "F-1": {
+      "requirement": ["R-26", "R-15"],
+      "result": "pass",
+      "observed": "GET /exposures?limit=<5000 digits> -> 422 validation_failed; edge cases 0/501/-1/abc/empty/0000/400-digit/5000-digit/000+5000-digit -> 422; 1/500/0001/0500/zeros+7 -> 200"
+    },
+    "F-2": {
+      "requirement": ["R-10", "R-15"],
+      "result": "pass",
+      "observed": "day 2^63 release -> 201 with idempotent replay; scan day 2^63-1 exposure fix_by 2^63-1+90; 10^25 and 2*10^25 days through release/advisory/scan/exploited/tokens/change/plan/summary/export/import; kill -9 restart preserves huge-day state and replays"
+    }
+  },
+  "concurrency": {
+    "50_concurrent_releases": {"codes": {"201": 50}, "max_s": 0.372},
+    "50_concurrent_summary": {"codes": {"200": 50}, "max_s": 0.078},
+    "duplicate_plan_race": {"201": 1, "409": 19}
+  },
+  "objective": {
+    "script": "audit/stage-1/objective_probe.py",
+    "runner": "identical stage-1 source under host python3 (no container)",
+    "inputs": [
+      {"seed": "101", "baseline": 60475735, "candidate": 34194006, "slowest_s": 0.097, "calls": 5104, "audit": "pass"},
+      {"seed": "202", "baseline": 87402894, "candidate": 42031616, "slowest_s": 0.058, "calls": 5106, "audit": "pass"},
+      {"seed": "303", "baseline": 62256351, "candidate": 29276336, "slowest_s": 0.062, "calls": 5088, "audit": "pass"}
+    ],
+    "mean_baseline": 70044993,
+    "mean_candidate": 35167319,
+    "lower_is_better": true
+  },
+  "verdict": "PASS"
+}
