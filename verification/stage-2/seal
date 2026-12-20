@@ -1,0 +1,50 @@
+{
+  "stage": 2,
+  "files": [
+    {
+      "path": "verification/stage-2/suite/checks_s1_a.py",
+      "sha256": "89ffa298604ff0f92215b905f345debc2032ee3525049d4d5aef095a1ca04736"
+    },
+    {
+      "path": "verification/stage-2/suite/checks_s1_b.py",
+      "sha256": "b1508b51fa672bd7ee0e1367d275a92475a27fa9c14a3c197657a15159126f1e"
+    },
+    {
+      "path": "verification/stage-2/suite/checks_s1_c.py",
+      "sha256": "5c778edb9bacf27b2b176e5ec862cb2871f1caf89d4a84ac5e50a39e019f6367"
+    },
+    {
+      "path": "verification/stage-2/suite/checks_s2_a.py",
+      "sha256": "34fca921a3a48d1dfa2d6b1be102d33e6a5ed97ba9dda83169d41f761b337b6a"
+    },
+    {
+      "path": "verification/stage-2/suite/checks_s2_b.py",
+      "sha256": "3beab8cbb0291c0ef4f9b8f3dfaf7da3739fe83279a99c8baa197abb5de75e3b"
+    },
+    {
+      "path": "verification/stage-2/suite/checks_s2_c.py",
+      "sha256": "15ebaf7c91598c120aa8d9fc4acd26767577a385dbda8e31584aad89f9f94b13"
+    },
+    {
+      "path": "verification/stage-2/suite/common.py",
+      "sha256": "994b2deb91ff6169282ea9111a50c1c32eb8af6f221a046a02824cf787fbd2e9"
+    },
+    {
+      "path": "verification/stage-2/suite/fixtures/stage1_concentrated_export.json.gz",
+      "sha256": "ccb2e243ddd88c0ab1272363fd93febc0bd4bf04bc7935dd3902c6cd7d20b57b"
+    },
+    {
+      "path": "verification/stage-2/suite/fixtures/stage1_rich_export.json.gz",
+      "sha256": "329ce9667ecff2a213094501e3cb86ef977f5ba0032e0ef5ed656a5bf266251f"
+    },
+    {
+      "path": "verification/stage-2/suite/objective_check.py",
+      "sha256": "c16063eae974fc4e3406bfde87e5537e6c2a9066865698976e9e271c87bcf2a4"
+    },
+    {
+      "path": "verification/stage-2/suite/run_suite.py",
+      "sha256": "ca2185eee1d21d2e27fd2f1b2e2ae76bfb7506cbc9daee5423335d66f2697307"
+    }
+  ],
+  "sealed_at": "2026-12-20T18:49:07.331748Z"
+}
