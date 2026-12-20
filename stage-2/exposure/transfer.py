@@ -120,11 +120,15 @@ def _changes_valid(change, deployment_ids: set[str], highest: int) -> dict:
 
 def _token_grants_valid(grants, team_ids, used_set, highest) -> list:
     out = []
+    previous_day = -1
     for grant in _list(grants, "token_grants"):
         check_exact_keys(grant, ("day", "kind", "target", "token"))
         day = check_day(grant["day"])
         if day > highest:
             raise ValidationError("token grant day above highest day")
+        if day < previous_day:
+            raise ValidationError("token grant days are not in order")
+        previous_day = day
         kind, target, token = grant["kind"], grant["target"], grant["token"]
         if kind == "team":
             if not isinstance(target, str) or target not in team_ids:
@@ -348,6 +352,7 @@ def _validate_v1_migrate(state: dict) -> dict:
 
     exposures = []
     open_pairs: set[tuple[str, str]] = set()
+    previous_opened_day = -1
     for exp in _list(state["exposures"], "exposures"):
         check_exact_keys(exp, ("deployment_id", "advisory_id", "package", "version",
                                "opened_day", "fix_by", "closed_day"))
@@ -367,6 +372,9 @@ def _validate_v1_migrate(state: dict) -> dict:
             raise ValidationError("exposure opened above highest day")
         if opened_day < advisory["published_day"]:
             raise ValidationError("exposure opened before advisory published")
+        if opened_day < previous_opened_day:
+            raise ValidationError("exposure opening days are not in order")
+        previous_opened_day = opened_day
         fix_by = exp["fix_by"]
         if not is_int(fix_by) or fix_by < 0:
             raise ValidationError("bad fix_by")
@@ -401,6 +409,8 @@ def _validate_v1_migrate(state: dict) -> dict:
             raise ValidationError("plan day above highest day")
         if day in plan_days:
             raise ValidationError("duplicate plan day")
+        if plans and day < plans[-1]["day"]:
+            raise ValidationError("plan days are not in order")
         slots = plan["slots"]
         if not is_int(slots) or not 0 <= slots <= 1000:
             raise ValidationError("bad slots")
@@ -578,6 +588,7 @@ def _validate_v2(state: dict) -> dict:
 
     exposures = []
     open_pairs: set[tuple[str, str]] = set()
+    previous_opened_day = -1
     for exp in _list(state["exposures"], "exposures"):
         entry = record_exposure(exp)
         dep_id, advisory_id = entry["deployment_id"], entry["advisory_id"]
@@ -596,6 +607,9 @@ def _validate_v2(state: dict) -> dict:
             raise ValidationError("exposure opened above highest day")
         if opened_day < advisory["published_day"]:
             raise ValidationError("exposure opened before advisory published")
+        if opened_day < previous_opened_day:
+            raise ValidationError("exposure opening days are not in order")
+        previous_opened_day = opened_day
         if entry["fix_by"] != fix_by_day(opened_day, advisory["severity"]):
             raise ValidationError("fix_by does not match opened_day and severity")
         closed_day = entry["closed_day"]
@@ -622,6 +636,8 @@ def _validate_v2(state: dict) -> dict:
             raise ValidationError("plan day above highest day")
         if day in plan_days:
             raise ValidationError("duplicate plan day")
+        if plans and day < plans[-1]["day"]:
+            raise ValidationError("plan days are not in order")
         slots = plan["slots"]
         if not is_int(slots) or not 0 <= slots <= 1000:
             raise ValidationError("bad slots")
@@ -661,10 +677,15 @@ def _validate_v2(state: dict) -> dict:
 
     yanks = []
     yanked: dict[tuple[str, str], set[tuple]] = {}
+    yank_days: dict[tuple[str, str], dict[tuple, int]] = {}
+    previous_yank_day = -1
     for yank in _list(state["yanks"], "yanks"):
         entry = record_yank(yank)
         if entry["day"] > highest:
             raise ValidationError("yank day above highest day")
+        if entry["day"] < previous_yank_day:
+            raise ValidationError("yank days are not in order")
+        previous_yank_day = entry["day"]
         key = (entry["ecosystem"], entry["package"])
         order = parse_version(entry["ecosystem"], entry["version"])
         release_entry = released.get(key, {}).get(order)
@@ -678,15 +699,20 @@ def _validate_v2(state: dict) -> dict:
         if order in table:
             raise ValidationError("duplicate yank")
         table.add(order)
+        yank_days.setdefault(key, {})[order] = entry["day"]
         yanks.append(entry)
 
     freezes = []
+    previous_freeze_day = -1
     for freeze in _list(state["freezes"], "freezes"):
         entry = record_freeze(freeze)
         if entry["deployment_id"] not in deployment_ids:
             raise ValidationError("freeze names unknown deployment")
         if entry["day"] > highest:
             raise ValidationError("freeze day above highest day")
+        if entry["day"] < previous_freeze_day:
+            raise ValidationError("freeze days are not in order")
+        previous_freeze_day = entry["day"]
         freezes.append(entry)
 
     idempotency = _idempotency_valid(state["idempotency"])
@@ -705,6 +731,19 @@ def _validate_v2(state: dict) -> dict:
         elif by_id[dep_id]["last_scan_day"] is not None or package_map:
             raise ValidationError("deployment has packages without a scan")
     _check_open_exposure_set(open_pairs, dep_packages, advisory_map)
+    for plan in plans:
+        plan_day = plan["day"]
+        for upgrade in plan["upgrades"]:
+            key = (upgrade["ecosystem"], upgrade["package"])
+            order = parse_version(upgrade["ecosystem"], upgrade["version"])
+            yanked_day = yank_days.get(key, {}).get(order)
+            if yanked_day is not None and yanked_day < plan_day:
+                raise ValidationError("plan upgrades to a release yanked before the plan day")
+            for freeze in freezes:
+                if freeze["deployment_id"] == upgrade["deployment_id"] and \
+                        freeze["day"] < plan_day and \
+                        freeze["from"] <= plan_day <= freeze["until"]:
+                    raise ValidationError("plan upgrades a deployment frozen on the plan day")
 
     return {
         "highest_day": highest, "teams": teams, "roles": roles,
