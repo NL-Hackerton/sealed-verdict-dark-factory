@@ -1,0 +1,41 @@
+{
+  "stage": 1,
+  "withdrawn": [
+    {
+      "check": "R-18_auth_401_403_every_endpoint",
+      "file": "verification/stage-1/suite/checks_b.py",
+      "reason": "The sealed auth-matrix loop expected 403 forbidden when another team's token read a deployment. R-18 explicitly says another team's deployment is 404 not_found to a team, not 403.",
+      "replacement": "verification/stage-1/suite/added/checks_b.py"
+    },
+    {
+      "check": "R-22_scan_replaces_and_validation",
+      "file": "verification/stage-1/suite/checks_b.py",
+      "reason": "The sealed loop sliced cases[:2] + cases[4:] and therefore asserted 422 for cases[1] (released package with unreleased version 9.9.9), and skipped cases[3] (package entry missing version). R-22 requires 409 unknown_release for an unreleased package/version; corrected to cases[:1] + cases[3:] for the 422 group with the two 409 cases checked separately.",
+      "replacement": "verification/stage-1/suite/added/checks_b.py"
+    },
+    {
+      "check": "R-26_query_validation",
+      "file": "verification/stage-1/suite/checks_c.py",
+      "reason": "The check's fixture contains one exposure (d1/A1), so an after=d1/A1 query must return no rows. The sealed expectation of 8 rows belonged to a different listing fixture and was a verifier error; restored the empty result and has_more=false assertions.",
+      "replacement": "verification/stage-1/suite/added/checks_c.py"
+    },
+    {
+      "check": "R-29_idempotency_key_header_validation",
+      "file": "verification/stage-1/suite/checks_c.py",
+      "reason": "The sealed check contained a stray expect_error(..., 422) immediately before an overlapping expect_status(..., 201) on an otherwise valid release body. Removed the stray incompatible assertion.",
+      "replacement": "verification/stage-1/suite/added/checks_c.py"
+    },
+    {
+      "check": "R-30_export_import_full_state",
+      "file": "verification/stage-1/suite/checks_c.py",
+      "reason": "Two expect_error calls passed descriptive labels ('rotated old token dead' and 'old team token restored') as the error code instead of 'unauthenticated'. Corrected both error-code expectations.",
+      "replacement": "verification/stage-1/suite/added/checks_c.py"
+    }
+  ],
+  "added": [
+    "verification/stage-1/suite/added/checks_b.py",
+    "verification/stage-1/suite/added/checks_c.py",
+    "verification/stage-1/suite/added/run_suite.py"
+  ],
+  "note": "The added directory contains complete corrected replacements for the two sealed check modules and a runner that layers them over the sealed suite. Sealed files remain byte-for-byte unchanged. Malformed path ids are validly 422 validation_failed under R-13/R-15 and the sealed checks are kept for that behaviour."
+}
