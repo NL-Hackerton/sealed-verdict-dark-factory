@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import bisect
+import heapq
 import json
 import re
 import threading
@@ -18,7 +19,7 @@ from .store import Store, canonical, day_text, json_dump
 from .transfer import make_export, read_export
 from .validation import (
     ECOSYSTEM_SET, ID_RE, ValidationError, check_day, check_exact_keys, check_id,
-    fix_by_day, in_ranges, is_int, parse_version, parsed_ranges, range_bounds,
+    fix_by_day, in_ranges, parse_version, parsed_ranges, range_bounds,
 )
 
 LIMIT_RE = re.compile(r"[0-9]+")
@@ -797,7 +798,6 @@ class ExposureService:
         pair_held: dict[tuple[str, tuple[str, str]], dict] = {}
         pair_close: dict[tuple[str, tuple[str, str]], tuple[int, int]] = {}
         pair_scores: dict[tuple[str, tuple[str, str]], tuple[int, list[int]]] = {}
-        pair_starts: dict[tuple[str, tuple[str, str]], int] = {}
         deps_by_key: dict[tuple[str, str], list[str]] = {}
         group_benefit: dict[tuple[str, str], list[int]] = {}
         plain_candidates = []
@@ -876,7 +876,6 @@ class ExposureService:
                         best_close_idx = index
                 pair = (dep_id, key)
                 pair_held[pair] = held_for_pkg
-                pair_starts[pair] = start_idx
                 if best_close_idx is not None:
                     pair_close[pair] = (best_close_score, best_close_idx)
                 if ecosystem == "plain":
@@ -981,36 +980,82 @@ class ExposureService:
                 if entry not in entries:
                     entries.append(entry)
 
-        while cost < slots:
-            uncovered = [pair for pair in pair_close if pair not in done]
-            if not uncovered:
-                break
-            free_best = None
-            for dep_id, key in uncovered:
-                if key[0] == "plain":
+        uncovered: set[tuple[str, tuple[str, str]]] = {
+            pair for pair in pair_close if pair not in done}
+        by_key: dict[tuple[str, str], set] = {}
+        for pair in uncovered:
+            by_key.setdefault(pair[1], set()).add(pair)
+        new_heap = []
+        for dep_id, key in uncovered:
+            score, index = pair_close[(dep_id, key)]
+            spelling = package_data(key)[0][index][1]
+            tie = (dep_id, key[0], key[1], spelling)
+            new_heap.append((-score, tie, dep_id, key, index, spelling))
+        heapq.heapify(new_heap)
+        free_heap = []
+
+        def retire(pair) -> None:
+            if pair in uncovered:
+                uncovered.discard(pair)
+                bucket = by_key.get(pair[1])
+                if bucket is not None:
+                    bucket.discard(pair)
+                    if not bucket:
+                        by_key.pop(pair[1], None)
+
+        def best_free(pair):
+            dep_id, key = pair
+            if key[0] == "plain":
+                return None
+            groups = selected_groups.get(key)
+            if not groups:
+                return None
+            scores_info = pair_scores.get(pair)
+            if scores_info is None:
+                return None
+            start_idx, scores_slice = scores_info
+            best = None
+            for index, spelling in groups:
+                if index < start_idx:
+                    continue
+                if not self._closes_any(key[0], spelling, pair_held[pair]):
+                    continue
+                score = scores_slice[index - start_idx]
+                tie = (dep_id, key[0], key[1], spelling)
+                if best is None or score > best[0] or (score == best[0] and tie < best[1]):
+                    best = (score, tie, dep_id, key, index, spelling)
+            return best
+
+        def push_free_for_key(key) -> None:
+            for pair in list(by_key.get(key, ())):
+                option = best_free(pair)
+                if option is not None:
+                    score, tie, dep_id, k, index, spelling = option
+                    heapq.heappush(free_heap, (-score, tie, dep_id, k, index, spelling))
+
+        for key in list(selected_groups):
+            push_free_for_key(key)
+
+        while cost < slots and uncovered:
+            free_option = None
+            while free_heap:
+                neg_score, tie, dep_id, key, index, spelling = free_heap[0]
+                pair = (dep_id, key)
+                if pair not in uncovered:
+                    heapq.heappop(free_heap)
                     continue
                 groups = selected_groups.get(key)
-                if not groups:
+                if not groups or (index, spelling) not in groups or \
+                        not self._closes_any(key[0], spelling, pair_held[pair]):
+                    heapq.heappop(free_heap)
                     continue
-                pair = (dep_id, key)
-                scores_info = pair_scores.get(pair)
-                if scores_info is None:
-                    continue
-                start_idx, scores_slice = scores_info
-                for index, spelling in groups:
-                    if index < start_idx:
-                        continue
-                    if not self._closes_any(key[0], spelling, pair_held[pair]):
-                        continue
-                    score = scores_slice[index - start_idx]
-                    tie = (dep_id, key[0], key[1], spelling)
-                    if free_best is None or score > free_best[0] or \
-                            (score == free_best[0] and tie < free_best[1]):
-                        free_best = (score, tie, dep_id, key, index, spelling)
-            if free_best is not None:
-                _, _, dep_id, key, index, spelling = free_best
+                free_option = heapq.heappop(free_heap)
+                break
+            if free_option is not None:
+                neg_score, tie, dep_id, key, index, spelling = free_option
                 add_upgrade(dep_id, key, spelling)
                 pair = (dep_id, key)
+                retire(pair)
                 start_idx, scores_slice = pair_scores[pair]
                 score = scores_slice[index - start_idx]
                 if score > 0:
@@ -1019,19 +1064,20 @@ class ExposureService:
                         if value > 0:
                             arr[start_idx + offset] -= value
                 continue
-            # No free join: open one new slot for the best uncovered pair.
             choice = None
-            for dep_id, key in uncovered:
-                score, index = pair_close[(dep_id, key)]
-                targets = package_data(key)[0]
-                spelling = targets[index][1]
-                tie = (dep_id, key[0], key[1], spelling)
-                if choice is None or score > choice[0] or \
-                        (score == choice[0] and tie < choice[1]):
-                    choice = (score, tie, dep_id, key, index, spelling)
-            _, _, dep_id, key, index, spelling = choice
+            while new_heap:
+                item = heapq.heappop(new_heap)
+                neg_score, tie, dep_id, key, index, spelling = item
+                if (dep_id, key) not in uncovered:
+                    continue
+                choice = item
+                break
+            if choice is None:
+                break
+            neg_score, tie, dep_id, key, index, spelling = choice
             if key[0] == "plain":
                 add_upgrade(dep_id, key, spelling)
+                retire((dep_id, key))
                 cost += 1
                 continue
             arr = group_benefit[key]
@@ -1045,6 +1091,7 @@ class ExposureService:
                 score = scores_slice[index - start_idx]
                 if score > 0 or other_id == dep_id:
                     add_upgrade(other_id, key, spelling)
+                    retire(pair)
                     for offset, value in enumerate(scores_slice):
                         if value > 0:
                             arr[start_idx + offset] -= value
@@ -1052,6 +1099,7 @@ class ExposureService:
             entry = (index, spelling)
             if entry not in entries:
                 entries.append(entry)
+                push_free_for_key(key)
             cost += 1
 
         upgrades.sort(key=lambda u: (u["deployment_id"], u["ecosystem"], u["package"]))
@@ -1190,4 +1238,7 @@ class ExposureService:
             if status != 200:
                 return {"ok": False, "error": {"code": "internal_error",
                                                "message": "Could not read exposures."}}
-            return {"ok": True, "summary": summary, "exposures": page["exposures"]}
+            # Decimal strings keep arbitrary-size days exact in the browser.
+            summary_text = {field: str(value) for field, value in summary.items()}
+            rows = [{**row, "fix_by": str(row["fix_by"])} for row in page["exposures"]]
+            return {"ok": True, "summary": summary_text, "exposures": rows}

@@ -161,14 +161,14 @@ class Handler(BaseHTTPRequestHandler):
                 status = 200
                 return
             if parsed.path == "/dashboard":
-                body = DASHBOARD_HTML.encode("utf-8")
-                self._send_bytes(200, body, "text/html; charset=utf-8")
-                status = 200
-                return
-            if parsed.path == "/dashboard/read":
-                header = self.headers.get("Authorization")
-                token = header[7:] if header is not None and header.startswith("Bearer ") else None
-                self._send_obj(200, self.service.dashboard_fleet(token, parsed.query))
+                if self.headers.get("X-Dashboard-Fleet") == "1":
+                    header = self.headers.get("Authorization")
+                    token = (header[7:] if header is not None and header.startswith("Bearer ")
+                             else None)
+                    self._send_obj(200, self.service.dashboard_fleet(token, parsed.query))
+                else:
+                    body = DASHBOARD_HTML.encode("utf-8")
+                    self._send_bytes(200, body, "text/html; charset=utf-8")
                 status = 200
                 return
             if parsed.path == "/_test/export":

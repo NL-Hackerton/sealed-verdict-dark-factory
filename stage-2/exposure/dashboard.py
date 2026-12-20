@@ -221,8 +221,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     errorBox.textContent = "";
   }
 
-  function fleetUrl(ecosystem, includeSummary) {
-    var url = "/dashboard/read";
+  function fleetUrl(ecosystem) {
+    var url = "/dashboard";
     if (ecosystem) {
       url += "?ecosystem=" + encodeURIComponent(ecosystem);
     }
@@ -231,7 +231,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
   async function readFleet(token, ecosystem) {
     var response = await fetch(fleetUrl(ecosystem), {
-      headers: { "Authorization": "Bearer " + token },
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Accept": "application/json",
+        "X-Dashboard-Fleet": "1"
+      },
       cache: "no-store"
     });
     if (!response.ok) {
