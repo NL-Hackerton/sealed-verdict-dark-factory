@@ -8,7 +8,7 @@ import threading
 from urllib.parse import parse_qsl
 
 from .errors import ApiError, validation_failed
-from .store import Store, canonical, json_dump
+from .store import Store, canonical, day_text, json_dump
 from .transfer import make_export, read_export
 from .validation import (
     ID_RE, ValidationError, check_criticality, check_day, check_exact_keys, check_id,
@@ -340,7 +340,7 @@ class ExposureService:
                     conn.execute("UPDATE roles SET token=? WHERE role=?", (token, role))
                     conn.execute(
                         "INSERT INTO token_grants(day, kind, target, token) VALUES(?, ?, ?, ?)",
-                        (v["day"], "role", role, token))
+                        (day_text(v["day"]), "role", role, token))
                     out = {"role": role, "day": v["day"]}
                     if v["team_id"] is not None:
                         out["team_id"] = v["team_id"]
@@ -362,7 +362,7 @@ class ExposureService:
                 conn.execute("UPDATE teams SET token=? WHERE team_id=?", (token, team_id))
                 conn.execute(
                     "INSERT INTO token_grants(day, kind, target, token) VALUES(?, ?, ?, ?)",
-                    (v["day"], "team", team_id, token))
+                    (day_text(v["day"]), "team", team_id, token))
                 response = {"token": {"team_id": team_id, "day": v["day"]}}
 
                 def after():
@@ -391,7 +391,7 @@ class ExposureService:
                 if versions is not None and v["version"] in versions:
                     raise ApiError(409, "already_released", "this version is already released")
                 conn.execute("INSERT INTO releases(package, version, day) VALUES(?, ?, ?)",
-                             (v["package"], v["version"], v["day"]))
+                             (v["package"], v["version"], day_text(v["day"])))
                 response = {"release": {"package": v["package"], "version": v["version"],
                                         "day": v["day"]}}
 
@@ -428,7 +428,7 @@ class ExposureService:
                     "INSERT INTO advisories(advisory_id, package, ranges, severity, likelihood, "
                     "published_day, exploited_day) VALUES(?, ?, ?, ?, ?, ?, NULL)",
                     (record["advisory_id"], record["package"], json_dump(record["ranges"]),
-                     record["severity"], record["likelihood"], record["published_day"]))
+                     record["severity"], record["likelihood"], day_text(record["published_day"])))
                 opened = []
                 for dep_id, dep in self.deployments.items():
                     running = dep["packages"].get(record["package"])
@@ -440,7 +440,7 @@ class ExposureService:
                             "INSERT INTO exposures(deployment_id, advisory_id, package, version, "
                             "opened_day, fix_by, closed_day) VALUES(?, ?, ?, ?, ?, ?, NULL)",
                             (dep_id, record["advisory_id"], record["package"], running,
-                             v["day"], due))
+                             day_text(v["day"]), day_text(due)))
                         opened.append((dep_id, record["advisory_id"], record["package"],
                                        running, v["day"], due))
                 response = {"advisory": self._advisory_view(record)}
@@ -478,7 +478,7 @@ class ExposureService:
                 if adv["exploited_day"] is not None:
                     raise ApiError(409, "already_exploited", "this advisory is already exploited")
                 conn.execute("UPDATE advisories SET exploited_day=? WHERE advisory_id=?",
-                             (day, advisory_id))
+                             (day_text(day), advisory_id))
                 updated = {**adv, "exploited_day": day}
                 response = {"advisory": self._advisory_view(updated)}
 
@@ -540,14 +540,15 @@ class ExposureService:
                                         fix_by_day(day, adv["severity"])))
                 conn.execute(
                     "UPDATE deployments SET packages=?, last_scan_day=? WHERE deployment_id=?",
-                    (json_dump(v["packages"]), day, deployment_id))
+                    (json_dump(v["packages"]), day_text(day), deployment_id))
                 conn.execute(
                     "INSERT INTO scans(deployment_id, day, packages) VALUES(?, ?, ?)",
-                    (deployment_id, day, json_dump(v["packages"])))
+                    (deployment_id, day_text(day), json_dump(v["packages"])))
                 for aid in to_close:
                     conn.execute(
                         "UPDATE exposures SET closed_day=? WHERE deployment_id=? "
-                        "AND advisory_id=? AND closed_day IS NULL", (day, deployment_id, aid))
+                        "AND advisory_id=? AND closed_day IS NULL",
+                        (day_text(day), deployment_id, aid))
                 for aid, version in to_update:
                     conn.execute(
                         "UPDATE exposures SET version=? WHERE deployment_id=? "
@@ -556,7 +557,8 @@ class ExposureService:
                     conn.execute(
                         "INSERT INTO exposures(deployment_id, advisory_id, package, version, "
                         "opened_day, fix_by, closed_day) VALUES(?, ?, ?, ?, ?, ?, NULL)",
-                        (deployment_id, aid, package, version, opened_day, due))
+                        (deployment_id, aid, package, version, day_text(opened_day),
+                         day_text(due)))
                 response = {"deployment": {
                     "deployment_id": deployment_id, "team_id": dep["team_id"],
                     "criticality": dep["criticality"], "windows": list(dep["windows"]),
@@ -624,7 +626,7 @@ class ExposureService:
                     (criticality, json_dump(windows), deployment_id))
                 conn.execute(
                     "INSERT INTO changes(deployment_id, day, body) VALUES(?, ?, ?)",
-                    (deployment_id, v["day"], json_dump(stored_body)))
+                    (deployment_id, day_text(v["day"]), json_dump(stored_body)))
                 response = {"deployment": {
                     "deployment_id": deployment_id, "team_id": dep["team_id"],
                     "criticality": criticality, "windows": list(windows),
@@ -659,9 +661,12 @@ class ExposureService:
             limit = 100
             if "limit" in params:
                 text = params["limit"]
-                if not LIMIT_RE.fullmatch(text) or not 1 <= int(text) <= 500:
+                if not LIMIT_RE.fullmatch(text):
                     raise validation_failed("limit must be an integer from 1 to 500")
-                limit = int(text)
+                digits = text.lstrip("0") or "0"
+                if len(digits) > 3 or not 1 <= int(digits) <= 500:
+                    raise validation_failed("limit must be an integer from 1 to 500")
+                limit = int(digits)
             after = None
             if "after" in params:
                 text = params["after"]
@@ -727,7 +732,7 @@ class ExposureService:
                     raise ApiError(409, "already_planned", "a plan already exists for this day")
                 upgrades = self._make_plan(v["day"], v["slots"])
                 conn.execute("INSERT INTO plans(day, slots, upgrades) VALUES(?, ?, ?)",
-                             (v["day"], v["slots"], json_dump(upgrades)))
+                             (day_text(v["day"]), v["slots"], json_dump(upgrades)))
                 response = {"plan": {"day": v["day"], "slots": v["slots"],
                                      "upgrades": upgrades}}
 
