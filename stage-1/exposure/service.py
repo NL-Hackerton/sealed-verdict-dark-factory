@@ -1,6 +1,7 @@
 """Domain state, check ordering, and endpoint operations."""
 from __future__ import annotations
 
+import bisect
 import json
 import re
 import threading
@@ -168,6 +169,11 @@ class ExposureService:
         self.open_exposures = state["open_exposures"]
         self.planned_days = state["planned_days"]
         self.idempotency = state["idempotency"]
+        self.release_sorted = {
+            package: sorted((parse_version(v), v) for v in versions)
+            for package, versions in self.releases.items()
+        }
+        self.close_cache = {}
         self.token_by_value = {}
         for team_id, token in self.teams.items():
             self.token_by_value[token] = {"kind": "team", "team_id": team_id}
@@ -385,6 +391,8 @@ class ExposureService:
 
                 def after():
                     self.releases.setdefault(v["package"], set()).add(v["version"])
+                    bisect.insort(self.release_sorted.setdefault(v["package"], []),
+                                  (parse_version(v["version"]), v["version"]))
                 return 201, response, after
 
             return self._idempotent(caller, path, body, idem_header, handler)
@@ -718,6 +726,14 @@ class ExposureService:
 
             return self._idempotent(caller, path, body, idem_header, handler)
 
+    def _closes(self, advisory_id: str, version: str) -> bool:
+        key = (advisory_id, version)
+        value = self.close_cache.get(key)
+        if value is None:
+            value = not in_ranges(version, self.advisories[advisory_id]["ranges"])
+            self.close_cache[key] = value
+        return value
+
     def _exposure_weight(self, dep: dict, adv: dict, exposure: dict, day: int) -> int:
         exploited = adv["exploited_day"] is not None and adv["exploited_day"] <= day
         late = day > exposure["fix_by"]
@@ -743,30 +759,30 @@ class ExposureService:
                 if running is None:
                     continue
                 running_tuple = parse_version(running)
-                newer = [v for v in self.releases.get(package, ())
-                         if parse_version(v) > running_tuple]
-                if not newer:
+                versions = self.release_sorted.get(package, ())
+                start = bisect.bisect_right(versions, running_tuple,
+                                            key=lambda item: item[0])
+                if start >= len(versions):
                     continue
                 other_advisories = [aid for aid in self.advisories_by_package.get(package, ())
                                     if aid not in held]
                 best_version = None
                 best_tuple = None
                 best_score = None
-                for version in newer:
-                    version_tuple = parse_version(version)
+                for version_tuple, version in versions[start:]:
                     closed = 0
                     closed_weight = 0
                     for advisory_id, exposure in exposures:
-                        adv = self.advisories[advisory_id]
-                        if not in_ranges(version, adv["ranges"]):
+                        if self._closes(advisory_id, version):
                             closed += 1
+                            adv = self.advisories[advisory_id]
                             closed_weight += self._exposure_weight(dep, adv, exposure, day)
                     if closed == 0:
                         continue
                     opened_weight = 0
                     for aid in other_advisories:
-                        adv = self.advisories[aid]
-                        if in_ranges(version, adv["ranges"]):
+                        if not self._closes(aid, version):
+                            adv = self.advisories[aid]
                             due = fix_by_day(day, adv["severity"])
                             opened_weight += self._exposure_weight(
                                 dep, adv, {"fix_by": due}, day)
