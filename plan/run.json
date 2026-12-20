@@ -2,7 +2,7 @@
   "run_id": "submit5",
   "stages": [
     {"n": 1, "spec": "/Users/Shared/dark-factory/kits/starfield-buildathon-2026/challenges/exposure/spec/stage-1.md", "folder": "stage-1", "ui": false},
-    {"n": 2, "spec": "/Users/Shared/dark-factory/kits/starfield-buildathon-2026/challenges/exposure/spec/stage-2.md", "folder": "stage-2", "ui": false},
+    {"n": 2, "spec": "/Users/Shared/dark-factory/kits/starfield-buildathon-2026/challenges/exposure/spec/stage-2.md", "folder": "stage-2", "ui": true},
     {"n": 3, "spec": "/Users/Shared/dark-factory/kits/starfield-buildathon-2026/challenges/exposure/spec/stage-3.md", "folder": "stage-3", "ui": false},
     {"n": 4, "spec": "/Users/Shared/dark-factory/kits/starfield-buildathon-2026/challenges/exposure/spec/stage-4.md", "folder": "stage-4", "ui": false}
   ],
