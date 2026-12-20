@@ -6,7 +6,7 @@
     {"n": 3, "spec": "/Users/Shared/dark-factory/kits/starfield-buildathon-2026/challenges/exposure/spec/stage-3.md", "folder": "stage-3", "ui": false},
     {"n": 4, "spec": "/Users/Shared/dark-factory/kits/starfield-buildathon-2026/challenges/exposure/spec/stage-4.md", "folder": "stage-4", "ui": false}
   ],
-  "open_stage": 2,
+  "open_stage": 3,
   "held_paths": [
     "/Users/Shared/dark-factory/kits/starfield-buildathon-2026/challenges/exposure/test/stage_*/**",
     "/Users/Shared/dark-factory/kits/starfield-buildathon-2026/challenges/exposure/test/conftest.py",
