@@ -1,0 +1,30 @@
+{
+  "stage": 1,
+  "files": [
+    {
+      "path": "verification/stage-1/suite/checks_a.py",
+      "sha256": "549ef378f6a0a19b4fae0890246cbd57a3d7aeabbe1f13b6ac4030a6a2ec5fd8"
+    },
+    {
+      "path": "verification/stage-1/suite/checks_b.py",
+      "sha256": "12f24dd018afff11b5897900a008c2ce556d62e79c801bcbfd6ea3a886b55a4e"
+    },
+    {
+      "path": "verification/stage-1/suite/checks_c.py",
+      "sha256": "6ddd2b0c73ba16b0cc7f257a239bb6e9bd441049bfd7bb201458f63e908a17ce"
+    },
+    {
+      "path": "verification/stage-1/suite/common.py",
+      "sha256": "8f32920d305809069431dc0fb086c2d03fdaf8ba2df492cc8cff6bfa6ddba6e5"
+    },
+    {
+      "path": "verification/stage-1/suite/objective_check.py",
+      "sha256": "3c30ad07b1c796f9a1757628bdf348285af8403b0b0bdb76a1a47d038558da16"
+    },
+    {
+      "path": "verification/stage-1/suite/run_suite.py",
+      "sha256": "55129918a00b077a009a23ec82e88425ab5693a65457875b939a78875f641a1f"
+    }
+  ],
+  "sealed_at": "2026-12-20T16:51:26.408703Z"
+}
