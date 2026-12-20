@@ -193,6 +193,12 @@ class ExposureService:
         if caller["kind"] != "role" or caller["role"] not in roles:
             raise ApiError(403, "forbidden", "caller may not make this call")
 
+    def _check_path_id(self, value: str, what: str) -> None:
+        try:
+            check_id(value, what)
+        except ValidationError as error:
+            raise validation_failed(str(error)) from None
+
     def _require_ops_or_team(self, caller: dict) -> None:
         if caller["kind"] == "team":
             return
@@ -456,6 +462,7 @@ class ExposureService:
                                 idem_header: str | None, path: str):
         with self.lock:
             self._require_role(caller, "feed")
+            self._check_path_id(advisory_id, "advisory_id")
             if advisory_id not in self.advisories:
                 raise ApiError(404, "not_found", "unknown advisory")
             body = parse_object(raw)
@@ -484,6 +491,7 @@ class ExposureService:
     def get_advisory(self, caller: dict, advisory_id: str):
         with self.lock:
             self._require_role(caller, "ops")
+            self._check_path_id(advisory_id, "advisory_id")
             adv = self.advisories.get(advisory_id)
             if adv is None:
                 raise ApiError(404, "not_found", "unknown advisory")
@@ -495,6 +503,7 @@ class ExposureService:
                   idem_header: str | None, path: str):
         with self.lock:
             self._require_role(caller, "scanner")
+            self._check_path_id(deployment_id, "deployment_id")
             if deployment_id not in self.deployments:
                 raise ApiError(404, "not_found", "unknown deployment")
             body = parse_object(raw)
@@ -579,6 +588,7 @@ class ExposureService:
     def get_deployment(self, caller: dict, deployment_id: str):
         with self.lock:
             self._require_ops_or_team(caller)
+            self._check_path_id(deployment_id, "deployment_id")
             dep = self.deployments.get(deployment_id)
             if dep is None:
                 raise ApiError(404, "not_found", "unknown deployment")
@@ -590,6 +600,7 @@ class ExposureService:
                     idem_header: str | None, path: str):
         with self.lock:
             self._require_role(caller, "ops")
+            self._check_path_id(deployment_id, "deployment_id")
             if deployment_id not in self.deployments:
                 raise ApiError(404, "not_found", "unknown deployment")
             body = parse_object(raw)
