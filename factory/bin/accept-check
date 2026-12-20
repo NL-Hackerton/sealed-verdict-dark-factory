@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Decide whether one candidate commit may be accepted for a stage.
+
+usage: accept-check --repo PATH --stage N --sha SHA [--ref REF]
+
+PATH is a clone of the hub (or the hub itself). Without --ref, the clone's `origin` remote
+is fetched (`git fetch origin main`) and `origin/main` is judged; when there is no remote or
+the fetch fails, local `main` is judged. The first output line names the judged commit.
+
+The candidate is ACCEPTABLE when all of these hold on the judged commit:
+  - SHA is a commit on it and the stage folder exists at SHA;
+  - the stage folder is unchanged between SHA and the judged commit;
+  - verification/stage-N/seal exists, is valid, every sealed file matches its SHA-256,
+    and the commit that added the seal is an ancestor of (older than) the commit that
+    added the verdict;
+  - verification/stage-N/verdicts/<SHA>.json says PASS for exactly SHA and stage N, with
+    isolated=true, checks.passed > 0, checks.failed == 0, harness.claimed_stage==N when a
+    harness is reported, regression_stages covering 1..N-1 and suite_seal_sha256 equal to
+    the seal's SHA-256;
+  - verification/stage-N/faults.json records at least 3 planted faults that were caught;
+  - audit/stage-N/review/<SHA>.md starts with a line whose first word is PASS;
+  - when run.json marks the stage `"ui": true`, audit/stage-N/ui/<SHA>.json reports zero
+    failures.
+
+Prints `ACCEPTABLE stage-N <sha>` and exits 0, or one `REFUSED: <reason>` line per failed
+condition and exits 1.
+"""
+from __future__ import annotations
+
+import argparse
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+from lib import accept, gitutil  # noqa: E402
+
+
+def judged_ref(repo: str) -> str:
+    if not gitutil.ok(["remote", "get-url", "origin"], repo):
+        return "main"
+    fetch = gitutil.run(["fetch", "-q", "origin", "main"], repo, check=False)
+    if fetch.returncode != 0:
+        print(f"warning: git fetch origin main failed; judging local main "
+              f"({fetch.stderr.decode(errors='replace').strip()})", file=sys.stderr)
+        return "main"
+    return "origin/main"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="accept-check", description=__doc__.split("\n\n")[0])
+    parser.add_argument("--repo", required=True, help="clone of the hub (or the hub itself)")
+    parser.add_argument("--stage", required=True, type=int, help="stage number N")
+    parser.add_argument("--sha", required=True, help="candidate commit")
+    parser.add_argument("--ref", help="commit to judge against (default: fetched origin/main)")
+    args = parser.parse_args(argv)
+    try:
+        ref = args.ref or judged_ref(args.repo)
+        print(f"judged: {ref} {gitutil.resolve_commit(args.repo, ref) or '(unresolved)'}")
+        reasons = accept.check(args.repo, args.stage, args.sha, ref)
+    except gitutil.GitError as exc:
+        reasons = [f"git failed: {exc}"]
+    if reasons:
+        for reason in reasons:
+            print(f"REFUSED: {reason}")
+        return 1
+    print(f"ACCEPTABLE stage-{args.stage} {gitutil.resolve_commit(args.repo, args.sha)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Report task vocabulary leaking into seat mandates. See factory/checks/mandate_lint.py."""
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+from checks import mandate_lint  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(mandate_lint.main())

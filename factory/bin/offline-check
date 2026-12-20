@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Build a stage folder and check it starts healthy with no network. See factory/checks/offline_check.py."""
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+from checks import offline_check  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(offline_check.main())

@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Run one heavy command at a time on this machine, with a time limit.
+
+usage: heavy [--wait SECONDS] [--timeout SECONDS] -- <command> [args...]
+
+Container builds, full test suites and browser runs compete for CPU and memory; running
+two at once makes both slow and flaky. This takes an exclusive lock shared by every seat
+on the machine ($FACTORY_HOME/heavy.lock), runs the command in its own process group, and
+releases the lock.
+
+The command receives FACTORY_HEAVY_TOKEN in its environment. Tools that start containers
+label them (and their networks) with ``factory.heavy=<token>``; offline-check does so
+automatically. Those are the only containers heavy ever removes, so services started by
+other seats or outside this run are never touched.
+
+A command that runs past --timeout (default 900 s) is stopped: the whole process group gets
+SIGTERM, then SIGKILL after 10 s, and containers and networks labelled with this run's
+token are removed. If heavy itself receives SIGTERM, SIGHUP or SIGINT, it does the same
+with a short grace period and exits with 128 + the signal number. Otherwise the exit code
+is the command's, 124 on timeout, or 75 if the lock stayed busy for --wait (default 3600 s).
+"""
+import fcntl
+import os
+import pathlib
+import signal
+import subprocess
+import sys
+import time
+import uuid
+
+LABEL = "factory.heavy"
+TIMEOUT_GRACE = 10.0
+SIGNAL_GRACE = 3.0
+FORWARDED = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+
+
+class Interrupted(Exception):
+    """heavy received a termination signal."""
+
+    def __init__(self, signum: int) -> None:
+        super().__init__(signum)
+        self.signum = signum
+
+
+def on_signal(signum, _frame) -> None:
+    raise Interrupted(signum)
+
+
+def parse(argv: list[str]) -> tuple[float, float, list[str]]:
+    wait, timeout = 3600.0, 900.0
+    while argv and argv[0] != "--":
+        if argv[0] == "--wait" and len(argv) > 1:
+            wait = float(argv[1])
+            argv = argv[2:]
+        elif argv[0] == "--timeout" and len(argv) > 1:
+            timeout = float(argv[1])
+            argv = argv[2:]
+        else:
+            break
+    if argv[:1] == ["--"]:
+        argv = argv[1:]
+    return wait, timeout, argv
+
+
+def docker(*args: str) -> str:
+    try:
+        return subprocess.run(["docker", *args], capture_output=True, text=True,
+                              timeout=60, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def remove_labelled(token: str) -> None:
+    """Remove containers and networks labelled factory.heavy=<token>."""
+    selector = f"label={LABEL}={token}"
+    found = docker("ps", "-aq", "--no-trunc", "--filter", selector).split()
+    if found:
+        docker("rm", "-f", *found)
+        print(f"heavy: removed {len(found)} container(s) labelled {LABEL}={token}", file=sys.stderr)
+    networks = docker("network", "ls", "-q", "--filter", selector).split()
+    if networks:
+        docker("network", "rm", *networks)
+
+
+def group_alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def stop_group(proc: subprocess.Popen, grace: float) -> None:
+    """SIGTERM the command's process group (child and grandchildren), then SIGKILL whatever
+    is left after ``grace`` seconds."""
+    for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, 5.0)):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            break
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline and group_alive(proc.pid):
+            proc.poll()                       # reap the direct child so it stops counting
+            time.sleep(0.1)
+        if not group_alive(proc.pid):
+            break
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def run_limited(argv: list[str], timeout: float, token: str) -> int:
+    env = {**os.environ, "FACTORY_HEAVY_TOKEN": token}
+    proc = subprocess.Popen(argv, start_new_session=True, env=env)
+    try:
+        try:
+            return proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            print(f"heavy: timed out after {timeout:.0f}s; stopping the command", file=sys.stderr)
+            stop_group(proc, TIMEOUT_GRACE)
+            remove_labelled(token)
+            return 124
+    except Interrupted as stop:
+        for sig in FORWARDED:                 # a second signal must not abort the cleanup
+            signal.signal(sig, signal.SIG_IGN)
+        print(f"heavy: received signal {stop.signum}; stopping the command", file=sys.stderr)
+        stop_group(proc, SIGNAL_GRACE)
+        remove_labelled(token)
+        return 128 + stop.signum
+
+
+def main(argv: list[str]) -> int:
+    wait, timeout, argv = parse(argv)
+    if not argv:
+        print(__doc__, file=sys.stderr)
+        return 2
+    for sig in FORWARDED:
+        signal.signal(sig, on_signal)
+    home = pathlib.Path(os.environ.get("FACTORY_HOME", "/Users/Shared/dark-factory"))
+    home.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + wait
+    try:
+        with open(home / "heavy.lock", "a+") as lock:
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() > deadline:
+                        print(f"heavy: lock busy for {wait:.0f}s, giving up", file=sys.stderr)
+                        return 75
+                    time.sleep(2)
+            lock.seek(0)
+            lock.truncate()
+            lock.write(f"{os.environ.get('FACTORY_SEAT', 'unknown')} {os.getpid()} "
+                       f"{' '.join(argv)[:200]}\n")
+            lock.flush()
+            try:
+                return run_limited(argv, timeout, uuid.uuid4().hex[:12])
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+    except Interrupted as stop:               # signalled while waiting for the lock
+        return 128 + stop.signum
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
