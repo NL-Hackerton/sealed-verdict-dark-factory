@@ -174,6 +174,37 @@ def _idempotency_valid(entries) -> list:
     return out
 
 
+def _plan_target_newer(plan_day: int, dep_id: str, ecosystem: str, package: str,
+                       version: str, scan_history: dict) -> bool:
+    """Whether the target could be newer than the running version on the plan day."""
+    target_order = parse_version(ecosystem, version)
+    current: dict = {}
+    for scan_day, scan_map in scan_history.get(dep_id, ()):
+        if scan_day < plan_day:
+            current = scan_map
+        elif scan_day == plan_day:
+            running = current.get((ecosystem, package))
+            if running is not None and parse_version(ecosystem, running) < target_order:
+                return True
+            current = scan_map
+    running = current.get((ecosystem, package))
+    return running is not None and parse_version(ecosystem, running) < target_order
+
+
+def _check_open_exposure_set(open_pairs: set, dep_packages: dict, advisory_map: dict) -> None:
+    by_package: dict = {}
+    for advisory in advisory_map.values():
+        by_package.setdefault((advisory["ecosystem"], advisory["package"]), []).append(advisory)
+    expected = set()
+    for dep_id, package_map in dep_packages.items():
+        for key, running in package_map.items():
+            for advisory in by_package.get(key, ()):
+                if in_ranges(key[0], running, advisory["ranges"]):
+                    expected.add((dep_id, advisory["advisory_id"]))
+    if expected != open_pairs:
+        raise ValidationError("open exposures do not match deployments and advisories")
+
+
 # --- stage-1 documents ------------------------------------------------------------------
 
 def _validate_v1_migrate(state: dict) -> dict:
@@ -222,6 +253,7 @@ def _validate_v1_migrate(state: dict) -> dict:
 
     releases = []
     released: dict[tuple[str, str], set[str]] = {}
+    release_days: dict[tuple[str, str], dict[str, int]] = {}
     for rel in _list(state["releases"], "releases"):
         check_exact_keys(rel, ("package", "version", "day"))
         package = check_package(rel["package"])
@@ -232,6 +264,7 @@ def _validate_v1_migrate(state: dict) -> dict:
         if version in released.setdefault(("plain", package), set()):
             raise ValidationError("duplicate release")
         released[("plain", package)].add(version)
+        release_days.setdefault(("plain", package), {})[version] = day
         releases.append({"ecosystem": "plain", "package": package, "version": version, "day": day})
 
     advisories = []
@@ -258,6 +291,8 @@ def _validate_v1_migrate(state: dict) -> dict:
             check_day(exploited_day)
             if exploited_day > highest:
                 raise ValidationError("exploited_day above highest day")
+            if exploited_day < published_day:
+                raise ValidationError("exploited_day precedes published_day")
         record = {
             "advisory_id": advisory_id, "ecosystem": "plain", "package": package,
             "ranges": ranges, "severity": severity, "likelihood": likelihood,
@@ -268,6 +303,8 @@ def _validate_v1_migrate(state: dict) -> dict:
 
     scans = []
     latest_scan: dict[str, tuple[int, dict]] = {}
+    scan_history: dict[str, list] = {}
+    previous_scan_day = -1
     for scan in _list(state["scans"], "scans"):
         check_exact_keys(scan, ("deployment_id", "day", "packages"))
         dep_id = check_id(scan["deployment_id"], "deployment_id")
@@ -276,6 +313,9 @@ def _validate_v1_migrate(state: dict) -> dict:
         day = check_day(scan["day"])
         if day > highest:
             raise ValidationError("scan day above highest day")
+        if day < previous_scan_day:
+            raise ValidationError("scan days are not in order")
+        previous_scan_day = day
         packages = []
         seen_pkg: set[tuple[str, str]] = set()
         scan_map: dict[tuple[str, str], str] = {}
@@ -293,10 +333,16 @@ def _validate_v1_migrate(state: dict) -> dict:
             packages.append({"ecosystem": "plain", "package": package, "version": version})
         scans.append({"deployment_id": dep_id, "day": day, "packages": packages})
         latest_scan[dep_id] = (day, scan_map)
+        scan_history.setdefault(dep_id, []).append((day, scan_map))
 
     changes = []
+    previous_change_day = -1
     for change in _list(state["changes"], "changes"):
-        changes.append(_changes_valid(change, deployment_ids, highest))
+        item = _changes_valid(change, deployment_ids, highest)
+        if item["day"] < previous_change_day:
+            raise ValidationError("change days are not in order")
+        previous_change_day = item["day"]
+        changes.append(item)
 
     token_grants = _token_grants_valid(state["token_grants"], team_ids, used_set, highest)
 
@@ -319,6 +365,8 @@ def _validate_v1_migrate(state: dict) -> dict:
         opened_day = check_day(exp["opened_day"])
         if opened_day > highest:
             raise ValidationError("exposure opened above highest day")
+        if opened_day < advisory["published_day"]:
+            raise ValidationError("exposure opened before advisory published")
         fix_by = exp["fix_by"]
         if not is_int(fix_by) or fix_by < 0:
             raise ValidationError("bad fix_by")
@@ -367,9 +415,13 @@ def _validate_v1_migrate(state: dict) -> dict:
             version = check_version("plain", upgrade["version"])
             if version not in released.get(("plain", package), set()):
                 raise ValidationError("plan names unknown release")
+            if release_days.get(("plain", package), {}).get(version, highest + 1) > day:
+                raise ValidationError("plan names a release newer than the plan day")
             if (dep_id, package) in pairs:
                 raise ValidationError("duplicate upgrade pair")
             pairs.add((dep_id, package))
+            if not _plan_target_newer(day, dep_id, "plain", package, version, scan_history):
+                raise ValidationError("plan upgrade is not newer than the running version")
             upgrades.append({"deployment_id": dep_id, "ecosystem": "plain",
                              "package": package, "version": version})
         if len(upgrades) > slots:
@@ -391,6 +443,7 @@ def _validate_v1_migrate(state: dict) -> dict:
                 raise ValidationError("deployment does not match its latest scan")
         elif by_id[dep_id]["last_scan_day"] is not None or package_map:
             raise ValidationError("deployment has packages without a scan")
+    _check_open_exposure_set(open_pairs, dep_packages, advisory_map)
 
     return {
         "highest_day": highest, "teams": teams, "roles": roles,
@@ -450,7 +503,7 @@ def _validate_v2(state: dict) -> dict:
         })
 
     releases = []
-    released: dict[tuple[str, str], dict[tuple, str]] = {}
+    released: dict[tuple[str, str], dict[tuple, dict]] = {}
     for rel in _list(state["releases"], "releases"):
         entry = record_release(rel)
         if entry["day"] > highest:
@@ -460,7 +513,7 @@ def _validate_v2(state: dict) -> dict:
         table = released.setdefault(key, {})
         if order in table:
             raise ValidationError("duplicate release version")
-        table[order] = entry["version"]
+        table[order] = {"version": entry["version"], "day": entry["day"]}
         releases.append(entry)
 
     advisories = []
@@ -471,6 +524,9 @@ def _validate_v2(state: dict) -> dict:
             raise ValidationError("published_day above highest day")
         if entry["exploited_day"] is not None and entry["exploited_day"] > highest:
             raise ValidationError("exploited_day above highest day")
+        if entry["exploited_day"] is not None and \
+                entry["exploited_day"] < entry["published_day"]:
+            raise ValidationError("exploited_day precedes published_day")
         if entry["advisory_id"] in advisory_map:
             raise ValidationError("duplicate advisory_id")
         advisory_map[entry["advisory_id"]] = entry
@@ -478,6 +534,8 @@ def _validate_v2(state: dict) -> dict:
 
     scans = []
     latest_scan: dict[str, tuple[int, dict]] = {}
+    scan_history: dict[str, list] = {}
+    previous_scan_day = -1
     for scan in _list(state["scans"], "scans"):
         check_exact_keys(scan, ("deployment_id", "day", "packages"))
         dep_id = check_id(scan["deployment_id"], "deployment_id")
@@ -486,6 +544,9 @@ def _validate_v2(state: dict) -> dict:
         day = check_day(scan["day"])
         if day > highest:
             raise ValidationError("scan day above highest day")
+        if day < previous_scan_day:
+            raise ValidationError("scan days are not in order")
+        previous_scan_day = day
         packages = []
         seen_pkg: set[tuple[str, str]] = set()
         scan_map: dict[tuple[str, str], str] = {}
@@ -502,10 +563,16 @@ def _validate_v2(state: dict) -> dict:
             packages.append(entry)
         scans.append({"deployment_id": dep_id, "day": day, "packages": packages})
         latest_scan[dep_id] = (day, scan_map)
+        scan_history.setdefault(dep_id, []).append((day, scan_map))
 
     changes = []
+    previous_change_day = -1
     for change in _list(state["changes"], "changes"):
-        changes.append(_changes_valid(change, deployment_ids, highest))
+        item = _changes_valid(change, deployment_ids, highest)
+        if item["day"] < previous_change_day:
+            raise ValidationError("change days are not in order")
+        previous_change_day = item["day"]
+        changes.append(item)
 
     token_grants = _token_grants_valid(state["token_grants"], team_ids, used_set, highest)
 
@@ -527,6 +594,8 @@ def _validate_v2(state: dict) -> dict:
         opened_day = entry["opened_day"]
         if opened_day > highest:
             raise ValidationError("exposure opened above highest day")
+        if opened_day < advisory["published_day"]:
+            raise ValidationError("exposure opened before advisory published")
         if entry["fix_by"] != fix_by_day(opened_day, advisory["severity"]):
             raise ValidationError("fix_by does not match opened_day and severity")
         closed_day = entry["closed_day"]
@@ -567,11 +636,13 @@ def _validate_v2(state: dict) -> dict:
                 raise ValidationError("plan names unknown deployment")
             key = (entry["ecosystem"], entry["package"])
             order = parse_version(entry["ecosystem"], entry["version"])
-            stored = released.get(key, {}).get(order)
-            if stored is None:
+            release_entry = released.get(key, {}).get(order)
+            if release_entry is None:
                 raise ValidationError("plan names unknown release")
-            if stored != entry["version"]:
+            if release_entry["version"] != entry["version"]:
                 raise ValidationError("plan upgrade does not use release spelling")
+            if release_entry["day"] > day:
+                raise ValidationError("plan names a release newer than the plan day")
             if (dep_id, entry["ecosystem"], entry["package"]) in pairs:
                 raise ValidationError("duplicate upgrade pair")
             pairs.add((dep_id, entry["ecosystem"], entry["package"]))
@@ -579,6 +650,9 @@ def _validate_v2(state: dict) -> dict:
                 plain_count += 1
             else:
                 groups.add((entry["ecosystem"], entry["package"], order))
+            if not _plan_target_newer(day, dep_id, entry["ecosystem"], entry["package"],
+                                      entry["version"], scan_history):
+                raise ValidationError("plan upgrade is not newer than the running version")
             upgrades.append(entry)
         if plain_count + len(groups) > slots:
             raise ValidationError("plan exceeds slots")
@@ -593,11 +667,13 @@ def _validate_v2(state: dict) -> dict:
             raise ValidationError("yank day above highest day")
         key = (entry["ecosystem"], entry["package"])
         order = parse_version(entry["ecosystem"], entry["version"])
-        stored = released.get(key, {}).get(order)
-        if stored is None:
+        release_entry = released.get(key, {}).get(order)
+        if release_entry is None:
             raise ValidationError("yank names unknown release")
-        if stored != entry["version"]:
+        if release_entry["version"] != entry["version"]:
             raise ValidationError("yank does not use release spelling")
+        if entry["day"] < release_entry["day"]:
+            raise ValidationError("yank day precedes release day")
         table = yanked.setdefault(key, set())
         if order in table:
             raise ValidationError("duplicate yank")
@@ -628,6 +704,7 @@ def _validate_v2(state: dict) -> dict:
                 raise ValidationError("deployment does not match its latest scan")
         elif by_id[dep_id]["last_scan_day"] is not None or package_map:
             raise ValidationError("deployment has packages without a scan")
+    _check_open_exposure_set(open_pairs, dep_packages, advisory_map)
 
     return {
         "highest_day": highest, "teams": teams, "roles": roles,
