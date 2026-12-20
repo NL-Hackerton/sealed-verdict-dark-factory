@@ -747,18 +747,32 @@ class ExposureService:
                          if parse_version(v) > running_tuple]
                 if not newer:
                     continue
+                other_advisories = [aid for aid in self.advisories_by_package.get(package, ())
+                                    if aid not in held]
                 best_version = None
                 best_tuple = None
-                best_score = 0
+                best_score = None
                 for version in newer:
                     version_tuple = parse_version(version)
-                    score = 0
+                    closed = 0
+                    closed_weight = 0
                     for advisory_id, exposure in exposures:
                         adv = self.advisories[advisory_id]
                         if not in_ranges(version, adv["ranges"]):
-                            score += self._exposure_weight(dep, adv, exposure, day)
-                    if score > 0 and (score > best_score or
-                                      (score == best_score and version_tuple > best_tuple)):
+                            closed += 1
+                            closed_weight += self._exposure_weight(dep, adv, exposure, day)
+                    if closed == 0:
+                        continue
+                    opened_weight = 0
+                    for aid in other_advisories:
+                        adv = self.advisories[aid]
+                        if in_ranges(version, adv["ranges"]):
+                            due = fix_by_day(day, adv["severity"])
+                            opened_weight += self._exposure_weight(
+                                dep, adv, {"fix_by": due}, day)
+                    score = closed_weight - opened_weight
+                    if best_version is None or score > best_score or \
+                            (score == best_score and version_tuple > best_tuple):
                         best_score = score
                         best_version = version
                         best_tuple = version_tuple

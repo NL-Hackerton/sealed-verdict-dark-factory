@@ -1,12 +1,11 @@
 """HTTP entrypoint for the Exposure service."""
 from __future__ import annotations
 
-import json
 import os
 import sys
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qsl, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 
 from exposure.errors import ApiError, validation_failed
 from exposure.service import ExposureService
