@@ -1,0 +1,44 @@
+{
+  "sha": "a8f7352bd148437ac1683588b17903094ab7c8f5",
+  "stage": 1,
+  "ui": false,
+  "ui_probe": null,
+  "note": "Stage 1 declares ui=false in plan/run.json; there are no screens, so factory/bin/ui-probe and ui scenarios are not applicable. HTTP contract, kill -9 restart and objective probes were run instead; see audit/stage-1/review/a8f7352bd148437ac1683588b17903094ab7c8f5.md.",
+  "http_probe": {
+    "script": "audit/stage-1/probe.py",
+    "checks": 117,
+    "passed": 116,
+    "failed": 1,
+    "failures": [
+      {
+        "check": "huge out-of-range limit -> 422",
+        "observed": "500 internal_error (ValueError: integer string conversion limit at exposure/service.py:662)",
+        "expected": "422 validation_failed",
+        "requirement": ["R-26", "R-15"]
+      }
+    ]
+  },
+  "restart_probe": {
+    "script": "audit/stage-1/restart_probe.py",
+    "checks": 20,
+    "passed": 20,
+    "failed": 0
+  },
+  "extra_checks": {
+    "container_extra_crash_repro": "POST /releases day 9223372036854775808 -> 500 internal_error (OverflowError binding SQLite INTEGER at exposure/service.py:393); R-10, R-15",
+    "boundary_checks_host_passed": 16
+  },
+  "objective": {
+    "script": "audit/stage-1/objective_probe.py",
+    "runner": "identical stage-1 source under host python3 (no container)",
+    "inputs": [
+      {"seed": "101", "baseline": 60475735, "candidate": 34194006, "slowest_s": 0.020, "calls": 5104, "audit": "pass"},
+      {"seed": "202", "baseline": 87402894, "candidate": 42031616, "slowest_s": 0.037, "calls": 5106, "audit": "pass"},
+      {"seed": "303", "baseline": 62256351, "candidate": 29276336, "slowest_s": 0.164, "calls": 5088, "audit": "pass"}
+    ],
+    "mean_baseline": 70044993,
+    "mean_candidate": 35167319,
+    "lower_is_better": true
+  },
+  "verdict": "BLOCK"
+}
